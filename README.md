@@ -20,7 +20,7 @@ npm start              # http://localhost:3000
 ```
 server/index.js     Express API: /api/analyze, /api/ask, /api/health; отдаёт собранный фронтенд
 shared/kzLaw.js     База из 25 статей законов РК (ТК, ГК, Закон о МФО), сверенных с adilet.zan.kz 08.12.2026
-src/                React + Vite, GSAP (ScrollTrigger, SplitText), Lenis
+src/                React + Vite, GSAP (ScrollTrigger, SplitText), обычный нативный скролл
   pages/Landing.jsx   лендинг
   pages/Scan.jsx      загрузка / вставка текста / примеры / история
   pages/Results.jsx   результат: вердикт, риски со статьями, текст договора с подсветкой, вопросы

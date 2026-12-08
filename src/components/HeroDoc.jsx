@@ -3,10 +3,52 @@ import { gsap, reducedMotion } from '../lib/motion.js';
 import { useI18n } from '../i18n.jsx';
 import { lawLabel } from '../../shared/kzLaw.js';
 
+// The sample contract in the hero speaks the interface language.
+// Each clause: [text before the highlight, highlighted (illegal) part, text after].
+const DOC = {
+  en: {
+    title: 'MICROLOAN AGREEMENT No. MK-458812',
+    meta: 'Shymkent · 3 September 2026',
+    clauses: [
+      ['The lender grants the Borrower a microloan of KZT 150,000 for 30 calendar days.', '', ''],
+      ['Interest is 0.3% of the loan amount for each day of use.', '', ''],
+      ['', 'For reviewing the application, the Borrower pays a service fee of KZT 4,500', ', withheld from the loan amount.'],
+      ['In case of late payment, ', 'a penalty of 1% of the loan amount is charged for each day', ' of delay.'],
+      ['', 'On early repayment, the Borrower pays a fee of 5%', ' of the outstanding principal.'],
+    ],
+    sign: ['Lender', 'Borrower'],
+  },
+  ru: {
+    title: 'ДОГОВОР О ПРЕДОСТАВЛЕНИИ МИКРОКРЕДИТА № МК-458812',
+    meta: 'г. Шымкент · 3 сентября 2026 г.',
+    clauses: [
+      ['МФО предоставляет Заёмщику микрокредит в размере 150 000 тенге на срок 30 календарных дней.', '', ''],
+      ['Вознаграждение составляет 0,3% от суммы микрокредита за каждый день пользования.', '', ''],
+      ['', 'За рассмотрение заявки Заёмщик уплачивает сервисный сбор 4 500 тенге', ', который удерживается из суммы микрокредита.'],
+      ['При просрочке начисляется ', 'неустойка в размере 1% от суммы микрокредита за каждый день', ' просрочки.'],
+      ['', 'При досрочном погашении Заёмщик уплачивает комиссию в размере 5%', ' от суммы основного долга.'],
+    ],
+    sign: ['МФО', 'Заёмщик'],
+  },
+  kk: {
+    title: 'МИКРОКРЕДИТ БЕРУ ТУРАЛЫ № МК-458812 ШАРТ',
+    meta: 'Шымкент қ. · 2026 жылғы 3 қыркүйек',
+    clauses: [
+      ['МҚҰ Қарыз алушыға 30 күнтізбелік күн мерзімге 150 000 теңге микрокредит береді.', '', ''],
+      ['Сыйақы микрокредитті пайдаланудың әр күні үшін оның сомасының 0,3%-ын құрайды.', '', ''],
+      ['', 'Өтінімді қарағаны үшін Қарыз алушы 4 500 теңге сервистік алым төлейді', ', ол микрокредит сомасынан ұсталады.'],
+      ['Мерзімі өткен жағдайда ', 'әр күн үшін микрокредит сомасының 1% мөлшерінде тұрақсыздық айыбы', ' есептеледі.'],
+      ['', 'Мерзімінен бұрын өтегенде Қарыз алушы негізгі борыштың 5%-ы мөлшерінде комиссия төлейді', '.'],
+    ],
+    sign: ['МҚҰ', 'Қарыз алушы'],
+  },
+};
+
 // Animated contract: a scan line passes, a marker highlights illegal clauses,
 // margin notes cite the article, and a stamp lands.
 export default function HeroDoc() {
   const { t, lang } = useI18n();
+  const d = DOC[lang] || DOC.en;
   const root = useRef(null);
 
   useLayoutEffect(() => {
@@ -44,15 +86,13 @@ export default function HeroDoc() {
       <div className="hd-stage">
         <div className="hd-paper">
           <div className="hd-scan" />
-          <p className="hd-line hd-title">ДОГОВОР О ПРЕДОСТАВЛЕНИИ МИКРОКРЕДИТА № МК-458812</p>
-          <p className="hd-line hd-meta">г. Шымкент · 3 сентября 2026 г.</p>
-          <p className="hd-line">1. МФО предоставляет Заёмщику микрокредит в размере 150 000 тенге на срок 30 календарных дней.</p>
-          <p className="hd-line">2. Вознаграждение составляет 0,3% от суммы микрокредита за каждый день пользования.</p>
-          <p className="hd-line">3. <span className="hd-mark">За рассмотрение заявки Заёмщик уплачивает сервисный сбор 4 500 тенге</span>, который удерживается из суммы микрокредита.</p>
-          <p className="hd-line">4. При просрочке начисляется <span className="hd-mark">неустойка в размере 1% от суммы микрокредита за каждый день</span> просрочки.</p>
-          <p className="hd-line">5. <span className="hd-mark">При досрочном погашении Заёмщик уплачивает комиссию в размере 5%</span> от суммы основного долга.</p>
+          <p className="hd-line hd-title">{d.title}</p>
+          <p className="hd-line hd-meta">{d.meta}</p>
+          {d.clauses.map((c, i) => (
+            <p className="hd-line" key={i}>{i + 1}. {c[0]}{c[1] && <span className="hd-mark">{c[1]}</span>}{c[2]}</p>
+          ))}
           <div className="hd-line hd-bars"><i /><i /><i style={{ width: '62%' }} /></div>
-          <div className="hd-line hd-sign"><span>МФО ________</span><span>Заёмщик ________</span></div>
+          <div className="hd-line hd-sign"><span>{d.sign[0]} ________</span><span>{d.sign[1]} ________</span></div>
           <div className="hd-stamp">{t('hero.stamp')}</div>
         </div>
         <div className="hd-notes">

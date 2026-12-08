@@ -5,7 +5,7 @@ import Landing from './pages/Landing.jsx';
 import Scan from './pages/Scan.jsx';
 import Privacy from './pages/Privacy.jsx';
 import { useRouter } from './lib/router.jsx';
-import { startSmoothScroll, scrollTop, ScrollTrigger } from './lib/motion.js';
+import { scrollTop, ScrollTrigger } from './lib/motion.js';
 
 const TITLES = {
   '/': 'inkscope — know what you\'re signing',
@@ -15,7 +15,6 @@ const TITLES = {
 
 export default function App() {
   const { path } = useRouter();
-  useEffect(() => { startSmoothScroll(); }, []);
   useEffect(() => {
     if (import.meta.env.VITE_HASH_ROUTER === '1' || !window.location.hash) scrollTop();
     document.title = TITLES[path] || TITLES['/'];
@@ -29,7 +28,6 @@ export default function App() {
 
   return (
     <>
-      <div className="grain" aria-hidden="true" />
       <Nav />
       {page}
       <Footer />

@@ -46,7 +46,7 @@ function Hero() {
             <Link to="/scan" className="btn btn-ink btn-lg">{t('hero.cta')} <Arrow /></Link>
             <Link to="/scan?sample=loan" className="btn btn-ghost btn-lg">{t('hero.cta2')}</Link>
           </div>
-          <p className="hero-micro hero-fade mono">{t('hero.micro')}</p>
+          <p className="hero-micro hero-fade">{t('hero.micro')}</p>
         </div>
         <HeroDoc />
       </div>
@@ -286,7 +286,7 @@ function FinalCta() {
         <SplitReveal className="h2 final-h">
           {t('hero.h1a')} <em>{t('hero.h1b')}</em>
         </SplitReveal>
-        <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
+        <Link to="/scan" className="btn btn-light btn-lg">{t('hero.cta')} <Arrow /></Link>
       </div>
     </section>
   );

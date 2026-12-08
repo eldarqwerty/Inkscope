@@ -41,39 +41,39 @@ export async function drawRiskCard(analysis, t, lang) {
   const H = 360 + blocks.reduce((a, b) => a + b.h, 0) + 120;
   c.width = W; c.height = H;
 
-  ctx.fillStyle = '#F3EFE6'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#15171C'; ctx.fillRect(0, 0, W, 14);
+  ctx.fillStyle = '#F5F4F0'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#FFC83D'; ctx.fillRect(0, 0, W, 14);
 
-  ctx.fillStyle = '#6E6A60'; ctx.font = `600 24px ${sans}`;
+  ctx.fillStyle = '#5B5F6B'; ctx.font = `600 24px ${sans}`;
   ctx.fillText(`INKSCOPE · ${t(`res.type.${analysis.summary.contractType}`).toUpperCase()}`, P, 88);
 
   const hi = analysis.flags.filter(f => f.risk === 'high').length;
   const viol = analysis.flags.filter(f => f.lawStatus === 'violates').length;
   const verdict = hi ? t('res.verdict.high') : analysis.flags.length ? t('res.verdict.medium') : t('res.verdict.low');
-  ctx.fillStyle = '#15171C'; ctx.font = `600 64px ${serif}`;
+  ctx.fillStyle = '#111318'; ctx.font = `600 64px ${serif}`;
   wrap(ctx, verdict, W - P * 2).slice(0, 2).forEach((l, i) => ctx.fillText(l, P, 170 + i * 72));
 
-  ctx.font = `500 28px ${sans}`; ctx.fillStyle = '#3E414A';
+  ctx.font = `500 28px ${sans}`; ctx.fillStyle = '#3A3D47';
   const sub = viol ? `${viol} ${viol === 1 ? t('res.violation1') : t('res.violations')}` : `${analysis.flags.length} ${t('res.issues')}`;
   ctx.fillText(sub, P, 290);
 
   let y = 340;
-  const color = { high: '#D2391F', medium: '#C98208', low: '#2E7D57' };
+  const color = { high: '#B42318', medium: '#B26B00', low: '#18794E' };
   for (const { f, body, h } of blocks) {
-    ctx.fillStyle = '#FBF9F4'; ctx.strokeStyle = '#D9D2C2'; ctx.lineWidth = 2;
+    ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#DFDDD5'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.roundRect(P, y, W - P * 2, h - 20, 18); ctx.fill(); ctx.stroke();
     ctx.fillStyle = color[f.risk]; ctx.beginPath(); ctx.roundRect(P, y, 10, h - 20, [18, 0, 0, 18]); ctx.fill();
-    ctx.fillStyle = '#15171C'; ctx.font = `700 30px ${sans}`;
+    ctx.fillStyle = '#111318'; ctx.font = `700 30px ${sans}`;
     ctx.fillText(scrub(f.title), P + 36, y + 50);
-    ctx.fillStyle = '#3E414A'; ctx.font = `500 26px ${sans}`;
+    ctx.fillStyle = '#3A3D47'; ctx.font = `500 26px ${sans}`;
     body.forEach((l, i) => ctx.fillText(l, P + 36, y + 94 + i * 36));
     if (f.lawRefId) {
-      ctx.fillStyle = '#15171C'; ctx.font = `600 22px ${sans}`;
+      ctx.fillStyle = '#111318'; ctx.font = `600 22px ${sans}`;
       ctx.fillText(`§ ${lawLabel(f.lawRefId, lang)}`, P + 36, y + 94 + body.length * 36 + 10);
     }
     y += h;
   }
-  ctx.fillStyle = '#6E6A60'; ctx.font = `500 22px ${sans}`;
+  ctx.fillStyle = '#5B5F6B'; ctx.font = `500 22px ${sans}`;
   ctx.fillText(t('footer.tag'), P, H - 60);
   return c;
 }
