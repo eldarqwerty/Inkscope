@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: inkscope
+    runtime: node
+    plan: starter # paid plan: does not sleep, so the first scan in front of the jury is fast
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: NODE_VERSION
+        value: 22

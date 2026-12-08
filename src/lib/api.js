@@ -1,0 +1,85 @@
+import { shrinkImage } from './shrink.js';
+
+// API base can point to a separately hosted backend (e.g. frontend on a static host
+// that never sleeps, API on Render). Empty = same origin.
+const API = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+export const STATIC = import.meta.env.VITE_STATIC === '1';
+// Total upload budget per check. Vercel's free plan rejects requests over ~4.5 MB.
+export const MAX_UPLOAD_BYTES = Number(import.meta.env.VITE_MAX_UPLOAD_MB || 20) * 1024 * 1024;
+
+function staticError() {
+  const err = new Error('static');
+  err.code = 'static';
+  return err;
+}
+
+async function parse(res) {
+  let body = null;
+  try { body = await res.json(); } catch { /* ignore */ }
+  if (!res.ok) {
+    if (res.status === 413 && !body?.error) body = { error: 'file_too_large' };
+    const err = new Error(body?.error || 'generic');
+    err.code = body?.error || 'generic';
+    throw err;
+  }
+  return body;
+}
+
+function netError() {
+  const err = new Error('network');
+  err.code = 'network';
+  return err;
+}
+
+export async function analyzeContract({ files, text, lang, jurisdiction, signal }) {
+  if (STATIC) throw staticError();
+  const ready = await Promise.all((files || []).map(shrinkImage));
+  const total = ready.reduce((n, f) => n + f.size, 0);
+  if (total > MAX_UPLOAD_BYTES) {
+    const err = new Error('file_too_large');
+    err.code = 'file_too_large';
+    throw err;
+  }
+  const fd = new FormData();
+  for (const f of ready) fd.append('files', f, f.name);
+  if (text) fd.append('text', text);
+  fd.append('lang', lang);
+  fd.append('jurisdiction', jurisdiction);
+  let res;
+  try {
+    res = await fetch(`${API}/api/analyze`, { method: 'POST', body: fd, signal });
+  } catch (e) {
+    if (e.name === 'AbortError') throw e;
+    throw netError();
+  }
+  return parse(res);
+}
+
+export async function askContract({ question, lang, qaToken, contractText }) {
+  if (STATIC) throw staticError();
+  let res;
+  try {
+    res = await fetch(`${API}/api/ask`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question, lang, qaToken, contractText }),
+    });
+  } catch {
+    throw netError();
+  }
+  return parse(res);
+}
+
+export function forgetQa(qaToken) {
+  if (!qaToken || STATIC) return;
+  const body = JSON.stringify({ qaToken });
+  try {
+    navigator.sendBeacon?.(`${API}/api/qa/forget`, new Blob([body], { type: 'application/json' }));
+  } catch { /* ignore */ }
+}
+
+// Wake a sleeping backend (free hosting) while the visitor reads the landing page.
+export function warmUp() {
+  if (STATIC) return;
+  fetch(`${API}/api/health`, { cache: 'no-store' }).catch(() => {});
+}
