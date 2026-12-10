@@ -11,8 +11,12 @@ import { LAW_REFS, lawListForPrompt } from '../shared/kzLaw.js';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const PORT = process.env.PORT || 3000;
-const PRIMARY_MODEL = process.env.GEMINI_MODEL || 'gemini-4-hydrogen';
-const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || 'gemini-3.1-flash-lite';
+// Models are optional: if none is set, the server asks Google which models this key can use
+// and picks the newest Flash itself, so a renamed or retired model does not break checks.
+const PRIMARY_MODEL = (process.env.GEMINI_MODEL || '').trim();
+const FALLBACK_MODEL = (process.env.GEMINI_FALLBACK_MODEL || '').trim();
+// SDK 3.x defaults to the "v1" API, which lacks preview models and the "-latest" aliases.
+const API_VERSION = process.env.GEMINI_API_VERSION || 'v1beta';
 const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
 
 const app = express();
@@ -83,7 +87,7 @@ let aiClient = null;
 function getAi() {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw httpError(503, 'ai_not_configured', 'GEMINI_API_KEY is not set on the server.');
-  if (!aiClient) aiClient = new GoogleGenAI({ apiKey });
+  if (!aiClient) aiClient = new GoogleGenAI({ apiKey, httpOptions: { apiVersion: API_VERSION } });
   return aiClient;
 }
 
@@ -116,12 +120,10 @@ async function generateJson(model, systemInstruction, parts, schema, timeoutMs) 
   }
 }
 
-let primaryCooldownUntil = 0;
 // Vercel stops the function at 60 s (vercel.json maxDuration). All attempts must finish
 // before that, otherwise the browser gets Vercel's own HTML error instead of our JSON.
 const TIME_BUDGET_MS = Number(process.env.AI_TIME_BUDGET_MS || 52000);
-// Last-resort alias that Google keeps pointed at a current Flash model.
-const SAFETY_MODEL = process.env.GEMINI_SAFETY_MODEL || 'gemini-flash-latest';
+const LATEST_ALIAS = 'gemini-flash-latest';
 
 // Google returns its error as a JSON string; keep only the human sentence.
 function shortReason(msg) {
@@ -134,26 +136,89 @@ function isKeyError(err) {
   return /API key not valid|API_KEY_INVALID|PERMISSION_DENIED|API key expired/i.test(String(err?.message || ''));
 }
 
+function isMissingModel(err) {
+  return err?.status === 404 || /not found for API version|is not supported for generateContent|models\/\S+ is not found/i.test(String(err?.message || ''));
+}
+
+// ---------- Model discovery ----------
+// Ask Google for the models this key may call, then rank them: Flash first (fast and cheap),
+// then Flash-Lite, then Pro; stable before preview; newer version first.
+const SKIP_MODEL = /(tts|image|live|audio|embed|robotics|computer|aqa|learnlm|gemma|native|vision|-exp|thinking|nano|veo|imagen)/i;
+let discovered = null;
+let discoveredAt = 0;
+const badModels = new Set();   // answered 404 on this instance: do not try again
+let lastGoodModel = '';
+
+function rankModel(id) {
+  const kind = /flash-lite/.test(id) ? 2 : /flash/.test(id) ? 3 : /pro/.test(id) ? 1 : 0;
+  const ver = Number((id.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || 0);
+  const stable = /preview|latest/.test(id) ? 0 : 1;
+  return [kind, stable, ver];
+}
+
+async function discoverModels() {
+  if (discovered && Date.now() - discoveredAt < 6 * 3600 * 1000) return discovered;
+  const ids = [];
+  try {
+    let pageToken = '';
+    for (let page = 0; page < 5; page++) {
+      const url = `https://generativelanguage.googleapis.com/${API_VERSION}/models?pageSize=200${pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : ''}`;
+      const r = await fetch(url, { headers: { 'x-goog-api-key': process.env.GEMINI_API_KEY }, signal: AbortSignal.timeout(6000) });
+      if (!r.ok) break;
+      const j = await r.json();
+      for (const m of j.models || []) {
+        const id = String(m.name || '').replace(/^models\//, '');
+        if (/^gemini-/.test(id) && !SKIP_MODEL.test(id) && (m.supportedGenerationMethods || []).includes('generateContent')) ids.push(id);
+      }
+      if (!j.nextPageToken) break;
+      pageToken = j.nextPageToken;
+    }
+  } catch (err) {
+    console.warn('[inkscope] model list failed:', err?.message);
+  }
+  ids.sort((a, b) => {
+    const [ka, sa, va] = rankModel(a), [kb, sb, vb] = rankModel(b);
+    return kb - ka || sb - sa || vb - va;
+  });
+  if (ids.length) { discovered = ids; discoveredAt = Date.now(); }
+  return ids;
+}
+
 async function callModel(systemInstruction, parts, schema) {
   getAi();
   const deadline = Date.now() + TIME_BUDGET_MS;
-  const usePrimary = Date.now() >= primaryCooldownUntil;
-  const models = [...new Set([...(usePrimary ? [PRIMARY_MODEL] : []), FALLBACK_MODEL, SAFETY_MODEL])];
+  const configured = [lastGoodModel, PRIMARY_MODEL, FALLBACK_MODEL].filter(m => m && !badModels.has(m));
+  const queue = [...new Set(configured)];
+  let discoveryDone = false;
+  const addDiscovered = async () => {
+    discoveryDone = true;
+    const found = await discoverModels();
+    for (const m of [...found.slice(0, 3), LATEST_ALIAS]) if (!queue.includes(m) && !badModels.has(m)) queue.push(m);
+  };
+  if (!queue.length) await addDiscovered();
+
+  const tried = new Set();
   let lastErr;
-  for (const [i, model] of models.entries()) {
+  while (queue.length) {
+    const model = queue.shift();
+    if (tried.has(model)) continue;
+    tried.add(model);
     const left = deadline - Date.now();
     if (left < 6000) break;
-    if (i > 0) await new Promise(r => setTimeout(r, 400));
-    const timeout = Math.min(model === PRIMARY_MODEL ? 22000 : 40000, deadline - Date.now());
+    const timeout = Math.min(tried.size === 1 ? 30000 : 40000, left - 500);
     try {
-      return await generateJson(model, systemInstruction, parts, schema, timeout);
+      const out = await generateJson(model, systemInstruction, parts, schema, timeout);
+      lastGoodModel = model;
+      return out;
     } catch (err) {
       lastErr = err;
-      console.warn(`[inkscope] ${model} failed:`, err?.status || '', err?.code || '', err?.message);
-      // A bad key fails the same way on every model; anything else (busy, timeout,
-      // model retired or renamed, odd output) is worth one more try on the next model.
+      console.warn(`[inkscope] ${model} failed:`, err?.status || '', err?.code || '', shortReason(String(err?.message || '')));
+      // A bad key fails the same way on every model. Anything else (busy, timeout, model
+      // retired or renamed, odd output) is worth a try on the next model.
       if (isKeyError(err)) break;
-      if (model === PRIMARY_MODEL) primaryCooldownUntil = Date.now() + 5 * 60 * 1000;
+      if (isMissingModel(err)) { badModels.add(model); if (model === lastGoodModel) lastGoodModel = ''; }
+      if (!discoveryDone && (isMissingModel(err) || !queue.length)) await addDiscovered();
+      await new Promise(r => setTimeout(r, 300));
     }
   }
   const msg = String(lastErr?.message || '');
@@ -161,7 +226,7 @@ async function callModel(systemInstruction, parts, schema) {
   if (isKeyError(lastErr)) throw httpError(503, 'ai_key_invalid', msg, detail);
   if (lastErr?.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(msg)) throw httpError(429, 'ai_busy', msg, detail);
   if (lastErr?.name === 'AbortError' || !lastErr) throw httpError(504, 'timeout', msg, detail);
-  if (lastErr?.status === 404 || /not found|is not supported/i.test(msg)) throw httpError(502, 'ai_model', msg, detail);
+  if (isMissingModel(lastErr)) throw httpError(502, 'ai_model', msg, detail);
   if (lastErr?.code && typeof lastErr.code === 'string') throw httpError(502, lastErr.code, msg, detail);
   throw httpError(502, 'ai_failed', msg, detail);
 }
@@ -366,6 +431,14 @@ app.post('/api/qa/forget', (req, res) => {
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) });
+});
+
+// Diagnostics for the team: which models this key can use and which one answered last.
+// Model names only; the key never leaves the server.
+app.get('/api/models', async (_req, res) => {
+  if (!process.env.GEMINI_API_KEY) return res.json({ ai: false });
+  const models = await discoverModels();
+  res.json({ ai: true, apiVersion: API_VERSION, configured: [PRIMARY_MODEL, FALLBACK_MODEL].filter(Boolean), lastGoodModel, failed: [...badModels], available: models.slice(0, 15) });
 });
 
 app.use('/api', (_req, res) => res.status(404).json({ error: 'not_found' }));
