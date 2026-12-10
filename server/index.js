@@ -136,6 +136,10 @@ function isKeyError(err) {
   return /API key not valid|API_KEY_INVALID|PERMISSION_DENIED|API key expired/i.test(String(err?.message || ''));
 }
 
+function isOverloaded(err) {
+  return [429, 500, 503].includes(err?.status) || /high demand|overloaded|UNAVAILABLE|RESOURCE_EXHAUSTED|try again later/i.test(String(err?.message || ''));
+}
+
 function isMissingModel(err) {
   return err?.status === 404 || /not found for API version|is not supported for generateContent|models\/\S+ is not found/i.test(String(err?.message || ''));
 }
@@ -193,15 +197,20 @@ async function callModel(systemInstruction, parts, schema) {
   const addDiscovered = async () => {
     discoveryDone = true;
     const found = await discoverModels();
-    for (const m of [...found.slice(0, 3), LATEST_ALIAS]) if (!queue.includes(m) && !badModels.has(m)) queue.push(m);
+    // Spread the fallbacks over model families: when Google is overloaded it is usually one
+    // family (all Flash), so Flash-Lite or Pro often still answer.
+    const of = kind => found.filter(m => rankModel(m)[0] === kind);
+    const [flash, lite, pro] = [of(3), of(2), of(1)];
+    for (const m of [flash[0], lite[0], flash[1], LATEST_ALIAS, pro[0]]) if (m && !queue.includes(m) && !badModels.has(m)) queue.push(m);
   };
   if (!queue.length) await addDiscovered();
 
   const tried = new Set();
+  const retried = new Set();
   let lastErr;
   while (queue.length) {
     const model = queue.shift();
-    if (tried.has(model)) continue;
+    if (tried.has(model) && !retried.has(model)) continue;
     tried.add(model);
     const left = deadline - Date.now();
     if (left < 6000) break;
@@ -217,14 +226,16 @@ async function callModel(systemInstruction, parts, schema) {
       // retired or renamed, odd output) is worth a try on the next model.
       if (isKeyError(err)) break;
       if (isMissingModel(err)) { badModels.add(model); if (model === lastGoodModel) lastGoodModel = ''; }
-      if (!discoveryDone && (isMissingModel(err) || !queue.length)) await addDiscovered();
-      await new Promise(r => setTimeout(r, 300));
+      if (!discoveryDone) await addDiscovered();
+      // "High demand" spikes pass in seconds: give the busy model one more turn at the end.
+      if (isOverloaded(err) && !retried.has(model)) { retried.add(model); queue.push(model); } else retried.delete(model);
+      await new Promise(r => setTimeout(r, isOverloaded(err) ? 900 : 300));
     }
   }
   const msg = String(lastErr?.message || '');
   const detail = `${lastErr?.status || ''} ${shortReason(msg)}`.trim();
   if (isKeyError(lastErr)) throw httpError(503, 'ai_key_invalid', msg, detail);
-  if (lastErr?.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(msg)) throw httpError(429, 'ai_busy', msg, detail);
+  if (isOverloaded(lastErr) || /quota/i.test(msg)) throw httpError(503, 'ai_busy', msg, detail);
   if (lastErr?.name === 'AbortError' || !lastErr) throw httpError(504, 'timeout', msg, detail);
   if (isMissingModel(lastErr)) throw httpError(502, 'ai_model', msg, detail);
   if (lastErr?.code && typeof lastErr.code === 'string') throw httpError(502, lastErr.code, msg, detail);

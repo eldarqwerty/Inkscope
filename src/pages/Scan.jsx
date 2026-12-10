@@ -54,7 +54,17 @@ function Input({ onResult, onSample, history, setHistory }) {
     abortRef.current = ctrl;
     onResult({ loading: { files: useFiles, text: useText, cancel: () => { ctrl.abort(); setBusy(false); onResult({}); } } });
     try {
-      const data = await analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal });
+      // Google's "high demand" errors and slow answers are usually gone a few seconds later:
+      // retry once quietly while the progress screen keeps running.
+      let data;
+      try {
+        data = await analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal });
+      } catch (e) {
+        if (e.name === 'AbortError' || !['ai_busy', 'timeout', 'server_error'].includes(e.code)) throw e;
+        await new Promise(r => setTimeout(r, 2500));
+        if (ctrl.signal.aborted) return;
+        data = await analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal });
+      }
       const analysis = { ...data, sourceText: useText || '' };
       const label = useFiles.length ? useFiles[0].name + (useFiles.length > 1 ? ` +${useFiles.length - 1}` : '') : (analysis.summary.title || 'Text');
       setHistory(saveToHistory(analysis, label));
