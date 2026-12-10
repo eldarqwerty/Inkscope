@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useI18n, LANG_NAME } from '../i18n.jsx';
+import { useI18n } from '../i18n.jsx';
 import { useRouter } from '../lib/router.jsx';
 import { analyzeContract, warmUp, forgetQa, STATIC, MAX_UPLOAD_BYTES } from '../lib/api.js';
 import { loadHistory, saveToHistory, removeFromHistory, clearHistory } from '../lib/history.js';
@@ -21,7 +21,6 @@ function Input({ onResult, onSample, history, setHistory }) {
   const [tab, setTab] = useState('file');
   const [files, setFiles] = useState([]);
   const [text, setText] = useState('');
-  const [explainLang, setExplainLang] = useState(lang);
   const [jurisdiction, setJurisdiction] = useState('KZ');
   const [error, setError] = useState('');
   const [drag, setDrag] = useState(false);
@@ -29,7 +28,6 @@ function Input({ onResult, onSample, history, setHistory }) {
   const fileRef = useRef(null);
   const abortRef = useRef(null);
 
-  useEffect(() => { setExplainLang(lang); }, [lang]);
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const addFiles = list => {
@@ -55,7 +53,7 @@ function Input({ onResult, onSample, history, setHistory }) {
     abortRef.current = ctrl;
     onResult({ loading: { files: useFiles, text: useText, cancel: () => { ctrl.abort(); setBusy(false); onResult({}); } } });
     try {
-      const data = await analyzeContract({ files: useFiles, text: useText, lang: explainLang, jurisdiction, signal: ctrl.signal });
+      const data = await analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal });
       const analysis = { ...data, sourceText: useText || '' };
       const label = useFiles.length ? useFiles[0].name + (useFiles.length > 1 ? ` +${useFiles.length - 1}` : '') : (analysis.summary.title || 'Text');
       setHistory(saveToHistory(analysis, label));
@@ -121,14 +119,6 @@ function Input({ onResult, onSample, history, setHistory }) {
           )}
 
           <div className="scan-opts">
-            <div className="opt">
-              <span className="opt-label">{t('scan.opt.lang')}</span>
-              <div className="seg seg-sm">
-                {['kk', 'ru', 'en'].map(l => (
-                  <button key={l} type="button" className={explainLang === l ? 'is-on' : ''} onClick={() => setExplainLang(l)}>{LANG_NAME[l]}</button>
-                ))}
-              </div>
-            </div>
             <div className="opt">
               <span className="opt-label">{t('scan.opt.law')}</span>
               <div className="seg seg-sm">

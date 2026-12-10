@@ -205,12 +205,9 @@
 .final-h em { color: var(--accent-light); }
 .final {
   background:
+    linear-gradient(180deg, transparent 72%, var(--night) 100%),
     radial-gradient(55% 80% at 86% 62%, rgba(255, 160, 20, 0.95) 0%, rgba(232, 140, 10, 0.75) 18%, rgba(143, 83, 0, 0.55) 38%, rgba(59, 35, 2, 0.4) 60%, transparent 80%),
     var(--night);
-}
-.final + .footer {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  background: radial-gradient(50% 120% at 86% 0%, rgba(255, 160, 20, 0.2), transparent 70%), var(--night);
 }
 
 @media (max-width: 980px) {
@@ -264,17 +261,54 @@ a.lb-item:hover .lb-ext { opacity: 1; color: var(--gold); }
 @media (max-width: 860px) { .ny-card { max-width: none; } }
 @media (prefers-reduced-motion: reduce) { .ny-flake { animation: none; } }
 
-/* New Year: small tree in the final dark section */
-.final-tree {
-  position: absolute; z-index: 1; pointer-events: none;
-  right: max(32px, calc((100vw - 1200px) / 2 + 24px)); bottom: clamp(36px, 5vw, 64px);
-  width: clamp(150px, 14vw, 200px); height: auto; overflow: visible;
-  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.45));
+/* New Year: a small scene in the final dark section: light rays from the star, drifting
+   bokeh lights, glints, and the tree standing in a snow drift. Replaces the flat orange glow. */
+html.holiday .final {
+  background:
+    linear-gradient(180deg, transparent 70%, var(--night) 100%),
+    radial-gradient(38% 60% at 84% 58%, rgba(255, 150, 20, 0.32), transparent 72%),
+    var(--night);
 }
+.final-tree {
+  position: absolute; z-index: 0; pointer-events: none;
+  right: max(16px, calc((100vw - 1200px) / 2 - 10px)); bottom: clamp(28px, 4vw, 56px);
+  width: clamp(260px, 27vw, 380px); aspect-ratio: 1 / 1.05;
+}
+.ts-tree {
+  position: absolute; left: 50%; bottom: 0; width: 56%; transform: translateX(-50%);
+  transform-origin: 50% 100%; transition: transform 0.6s var(--ease); pointer-events: auto;
+}
+.ts-tree .xmas-tree { position: relative; display: block; width: 100%; height: auto; overflow: visible; filter: drop-shadow(0 16px 26px rgba(0, 0, 0, 0.5)); }
+.ts-tree:hover { animation: ts-sway 1.6s ease-in-out; }
+.ts-tree:hover .xt-light { filter: drop-shadow(0 0 6px var(--c)) brightness(1.25); }
+@keyframes ts-sway { 0%, 100% { transform: translateX(-50%) rotate(0); } 25% { transform: translateX(-50%) rotate(2.2deg); } 60% { transform: translateX(-50%) rotate(-1.6deg); } 85% { transform: translateX(-50%) rotate(0.6deg); } }
+/* rays: a slowly turning fan of soft gold beams centred on the star */
+.ts-rays, .ts-halo { position: absolute; left: 50%; top: 10%; border-radius: 50%; pointer-events: none; transform: translate(-50%, -50%); }
+.ts-rays {
+  width: 250%; aspect-ratio: 1;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 210, 110, 0.17) 0deg 4deg, transparent 4deg 22deg);
+  -webkit-mask: radial-gradient(closest-side, #000 6%, rgba(0, 0, 0, 0.35) 38%, transparent 78%);
+  mask: radial-gradient(closest-side, #000 6%, rgba(0, 0, 0, 0.35) 38%, transparent 78%);
+  animation: ts-spin 70s linear infinite;
+}
+.ts-halo { width: 120%; aspect-ratio: 1; background: radial-gradient(closest-side, rgba(255, 214, 120, 0.55), rgba(255, 170, 40, 0.18) 55%, transparent); animation: ts-breathe 4s ease-in-out infinite; }
+@keyframes ts-spin { to { transform: translate(-50%, -50%) rotate(360deg); } }
+@keyframes ts-breathe { 0%, 100% { opacity: 0.75; } 50% { opacity: 1; } }
+.ts-glint { position: absolute; left: 50%; top: 10%; margin: calc(var(--y) - 10px) 0 0 calc(var(--x) - 10px); opacity: 0; animation: ts-glint 3.2s ease-in-out infinite; filter: drop-shadow(0 0 4px #ffd76a); }
+@keyframes ts-glint { 0%, 100% { opacity: 0; transform: scale(0.3) rotate(0); } 45% { opacity: 1; transform: scale(1) rotate(45deg); } 70% { opacity: 0; transform: scale(0.4) rotate(90deg); } }
+.ts-bokeh {
+  position: absolute; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 40% 40%, color-mix(in srgb, var(--c) 85%, #fff), var(--c) 60%, transparent 72%);
+  filter: blur(2px); opacity: 0; animation: ts-float 8s ease-in-out infinite;
+}
+@keyframes ts-float { 0% { opacity: 0; transform: translateY(16px) scale(0.85); } 30% { opacity: 0.55; } 70% { opacity: 0.4; } 100% { opacity: 0; transform: translateY(-42px) scale(1.05); } }
 .xt-beads path { fill: none; stroke: #ffd76a; stroke-width: 2.2; stroke-linecap: round; stroke-dasharray: 0.1 5.2; }
-.xt-light { fill: var(--c); filter: drop-shadow(0 0 3px var(--c)); animation: bulb 2.6s ease-in-out infinite; }
+.xt-light { fill: var(--c); filter: drop-shadow(0 0 3px var(--c)); animation: bulb 2.6s ease-in-out infinite; transition: filter 0.3s; }
 .xt-star { filter: drop-shadow(0 0 6px rgba(255, 200, 61, 0.9)); }
 .xt-halo { animation: xt-halo 3.2s ease-in-out infinite; transform-origin: 100px 24px; }
 @keyframes xt-halo { 0%, 100% { opacity: 0.55; transform: scale(0.9); } 50% { opacity: 1; transform: scale(1.12); } }
-@media (prefers-reduced-motion: reduce) { .xt-light, .xt-halo { animation: none; } }
-@media (max-width: 760px) { .final-tree { width: 104px; right: 18px; bottom: 22px; opacity: 0.95; } }
+@media (prefers-reduced-motion: reduce) { .xt-light, .xt-halo, .ts-rays, .ts-halo, .ts-glint, .ts-bokeh, .ts-tree:hover { animation: none; } .ts-bokeh { opacity: 0.4; } }
+@media (max-width: 760px) { .final-tree { width: 170px; right: 6px; bottom: 16px; } .ts-bokeh:nth-child(n+7) { display: none; } }
+/* the scene sits under the text; let the hover reach the tree through the empty part of the wrap */
+html.holiday .final > .wrap { pointer-events: none; }
+html.holiday .final > .wrap a, html.holiday .final > .wrap button { pointer-events: auto; }

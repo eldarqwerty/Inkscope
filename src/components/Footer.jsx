@@ -9,19 +9,23 @@ export default function Footer() {
   return (
     <footer className="footer">
       <div className="wrap footer-inner">
-        <div className="footer-brand">
-          <Logo size={26} />
-          <span className="brand-word">inkscope</span>
+        <div className="footer-top">
+          <div className="footer-brand">
+            <Logo size={26} />
+            <span className="brand-word">inkscope</span>
+          </div>
+          <p className="footer-tag">{t('footer.tag')}</p>
         </div>
-        <p className="footer-tag">{t('footer.tag')}</p>
-        <div className="footer-links">
-          <Link to="/scan">{t('nav.cta')}</Link>
-          <Link to="/privacy">{t('nav.privacy')}</Link>
-          <a href="https://adilet.zan.kz" target="_blank" rel="noreferrer">adilet.zan.kz</a>
+        <div className="footer-bottom">
+          <p className="footer-meta mono">
+            <CheckedOn /> · {LAW_BASE_CHECKED_ON} · © 2026 inkscope · {t('footer.made')}
+          </p>
+          <nav className="footer-links" aria-label="Footer">
+            <Link to="/scan">{t('nav.cta')}</Link>
+            <Link to="/privacy">{t('nav.privacy')}</Link>
+            <a href="https://adilet.zan.kz" target="_blank" rel="noreferrer">adilet.zan.kz</a>
+          </nav>
         </div>
-        <p className="footer-meta mono">
-          <CheckedOn /> · {LAW_BASE_CHECKED_ON} · © 2026 inkscope · {t('footer.made')}
-        </p>
       </div>
     </footer>
   );

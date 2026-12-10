@@ -4,31 +4,28 @@ import { gsap, reducedMotion } from '../lib/motion.js';
 import { LAW_REFS, lawLabel } from '../../shared/kzLaw.js';
 
 // The "we are checking your contract" screen.
-// Left: the user's own document (photo, pasted text, or a sketched page for a PDF) with a lens moving
-// along the lines and findings being marked. Right: real progress, the articles being compared, and a tip.
+// Left: a sketched contract page with a lens moving along the lines and findings being marked. Right: real progress, the articles being compared, and a tip.
 
-const IMG = /\.(jpe?g|png|webp)$/i;
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
-function usePreview(files) {
-  const [url, setUrl] = useState(null);
-  useEffect(() => {
-    const img = files.find(f => IMG.test(f.name) || /^image\/(jpe?g|png|webp)$/.test(f.type));
-    if (!img) return undefined;
-    const u = URL.createObjectURL(img);
-    setUrl(u);
-    return () => URL.revokeObjectURL(u);
-  }, [files]);
-  return url;
-}
+// A sketched contract page: a centred title, then paragraphs of grey lines.
+// Some lines carry a marker stroke (red / amber / green) that sits exactly on the line,
+// so the marks never drift the way they did over a real photo.
+const PAGE = [
+  { w: 52, title: true }, { w: 34, title: true, gapAfter: true },
+  { w: 94 }, { w: 88 }, { w: 91, mark: 'f1' }, { w: 62, gapAfter: true },
+  { w: 90 }, { w: 95 }, { w: 84, mark: 'f2' }, { w: 92, mark: 'f2' }, { w: 48, gapAfter: true },
+  { w: 93 }, { w: 86 }, { w: 90 }, { w: 70, gapAfter: true },
+  { w: 92 }, { w: 89, mark: 'f3' }, { w: 58, gapAfter: true },
+  { w: 94 }, { w: 80 },
+];
 
-export default function Analyzing({ files = [], text = '', onCancel }) {
+export default function Analyzing({ files = [], onCancel }) {
   const { t, lang } = useI18n();
   const ref = useRef(null);
   const [sec, setSec] = useState(0);
   const [lawI, setLawI] = useState(0);
   const [tipI, setTipI] = useState(0);
-  const preview = usePreview(files);
   const pages = Math.max(1, files.length);
   const ids = useMemo(() => Object.keys(LAW_REFS).sort(() => Math.random() - 0.5), []);
 
@@ -44,11 +41,6 @@ export default function Analyzing({ files = [], text = '', onCancel }) {
   // Progress eases towards 94% and waits there for the answer; it never pretends to be done.
   const progress = Math.round(94 * (1 - Math.exp(-sec / 14)));
   const page = Math.min(pages, 1 + Math.floor(sec / 2.5) % pages);
-
-  const lines = useMemo(() => {
-    if (text) return text.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 16);
-    return null;
-  }, [text]);
 
   useLayoutEffect(() => {
     if (reducedMotion()) return undefined;
@@ -79,19 +71,13 @@ export default function Analyzing({ files = [], text = '', onCancel }) {
         {pages > 1 && <div className="az-sheet az-back2" />}
         {pages > 1 && <div className="az-sheet az-back1" />}
         <div className="az-sheet az-front">
-          {preview ? (
-            <img className="az-photo" src={preview} alt="" />
-          ) : lines ? (
-            <div className="az-text">{lines.map((l, i) => <p key={i}>{l}</p>)}</div>
-          ) : (
-            <div className="az-lines">
-              {[88, 72, 94, 60, 90, 78, 84, 66, 92, 58, 86, 70, 80].map((w, i) => (
-                <span key={i} style={{ width: `${w}%` }} />
-              ))}
-            </div>
-          )}
-          {/* findings being marked: red, amber, green */}
-          <i className="az-find az-f1" /><i className="az-find az-f2" /><i className="az-find az-f3" />
+          <div className="az-lines">
+            {PAGE.map((r, i) => (
+              <span key={i} className={`${r.title ? 'is-title' : ''} ${r.gapAfter ? 'gap-after' : ''}`} style={{ width: `${r.w}%` }}>
+                {r.mark && <i className={`az-find az-${r.mark}`} />}
+              </span>
+            ))}
+          </div>
           <div className="az-beam" />
           <div className="az-lens">
             <svg viewBox="0 0 64 64" width="64" height="64">

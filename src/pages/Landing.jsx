@@ -4,7 +4,7 @@ import SplitReveal from '../components/SplitReveal.jsx';
 import Reveal from '../components/Reveal.jsx';
 import CountUp from '../components/CountUp.jsx';
 import SpotlightCard from '../components/SpotlightCard.jsx';
-import XmasTree from '../components/XmasTree.jsx';
+import { TreeScene } from '../components/XmasTree.jsx';
 import { isHolidaySeason } from '../lib/season.js';
 import CheckedOn from '../components/CheckedOn.jsx';
 import LawChip from '../components/LawChip.jsx';
@@ -315,7 +315,7 @@ function FinalCta() {
         </SplitReveal>
         <Link to="/scan" className="btn btn-light btn-lg">{t('hero.cta')} <Arrow /></Link>
       </div>
-      {isHolidaySeason() && <XmasTree className="final-tree" />}
+      {isHolidaySeason() && <TreeScene className="final-tree" />}
     </section>
   );
 }

@@ -1,17 +1,17 @@
 import { useEffect } from 'react';
 import { reducedMotion } from '../lib/motion.js';
 
-// Seasonal snow. Every block of the page (each landing section, an inner page,
-// the footer) gets its own canvas: small white "*" flakes fall from the top of
-// that block to its bottom and scroll with the page. A block's canvas runs
+// Seasonal snow. Every block of the page (each landing section or an inner page)
+// gets its own canvas: small white "*" flakes fall from the top of
+// that block to its bottom and scroll with the page. The footer stays clear. A block's canvas runs
 // only while the block is on screen.
 
-const TARGETS = 'main:not(.page) > section, main.page, footer.footer';
+const TARGETS = 'main:not(.page) > section, main.page';
 const AREA_PER_FLAKE = 44000;   // px² of block per flake
 const MAX_FLAKES = 42;
 // blue-white: from pure white to a pale ice blue
 const TINTS = ['255, 255, 255', '228, 240, 255', '206, 228, 255', '186, 216, 252'];
-const DARK = '.final, .lawbase, footer.footer';
+const DARK = '.final, .lawbase';
 
 function attach(host, color) {
   if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
