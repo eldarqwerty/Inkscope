@@ -17,9 +17,15 @@ async function parse(res) {
   let body = null;
   try { body = await res.json(); } catch { /* ignore */ }
   if (!res.ok) {
-    if (res.status === 413 && !body?.error) body = { error: 'file_too_large' };
-    const err = new Error(body?.error || 'generic');
-    err.code = body?.error || 'generic';
+    // No JSON means the host answered, not our server: 413 = body too big, 504 = the
+    // function ran out of time, other 5xx = the function crashed or is not deployed.
+    if (!body?.error) {
+      const code = res.status === 413 ? 'file_too_large' : res.status === 504 ? 'timeout' : res.status >= 500 ? 'server_error' : 'generic';
+      body = { error: code, detail: `HTTP ${res.status}` };
+    }
+    const err = new Error(body.error);
+    err.code = body.error;
+    err.detail = body.detail || '';
     throw err;
   }
   return body;

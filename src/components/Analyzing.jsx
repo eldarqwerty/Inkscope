@@ -23,14 +23,16 @@ const PAGE = [
 export default function Analyzing({ files = [], onCancel }) {
   const { t, lang } = useI18n();
   const ref = useRef(null);
-  const [sec, setSec] = useState(0);
+  const [ms, setMs] = useState(0);
+  const sec = Math.floor(ms / 1000);
   const [lawI, setLawI] = useState(0);
   const [tipI, setTipI] = useState(0);
   const pages = Math.max(1, files.length);
   const ids = useMemo(() => Object.keys(LAW_REFS).sort(() => Math.random() - 0.5), []);
 
   useEffect(() => {
-    const a = setInterval(() => setSec(s => s + 1), 1000);
+    const t0 = Date.now();
+    const a = setInterval(() => setMs(Date.now() - t0), 100);
     const b = setInterval(() => setLawI(i => i + 1), 1100);
     const c = setInterval(() => setTipI(i => i + 1), 6500);
     return () => { clearInterval(a); clearInterval(b); clearInterval(c); };
@@ -39,7 +41,9 @@ export default function Analyzing({ files = [], onCancel }) {
   // Steps follow the clock: reading, then comparing with the law, then writing.
   const step = sec < 4 ? 1 : sec < 14 ? 2 : 3;
   // Progress eases towards 94% and waits there for the answer; it never pretends to be done.
-  const progress = Math.round(94 * (1 - Math.exp(-sec / 14)));
+  // Updated every 100 ms, so the bar grows smoothly instead of jumping once a second.
+  const fill = 94 * (1 - Math.exp(-ms / 14000));
+  const progress = Math.round(fill);
   const page = Math.min(pages, 1 + Math.floor(sec / 2.5) % pages);
 
   useLayoutEffect(() => {
@@ -94,7 +98,7 @@ export default function Analyzing({ files = [], onCancel }) {
         <h2 className="h2">{t('load.h')}</h2>
 
         <div className="az-progress">
-          <div className="az-bar"><span style={{ width: `${progress}%` }} /></div>
+          <div className="az-bar"><span style={{ width: `${fill.toFixed(2)}%` }} /></div>
           <div className="az-meta mono"><span>{progress}%</span><span>{fmt(sec)}</span></div>
         </div>
 

@@ -23,6 +23,7 @@ function Input({ onResult, onSample, history, setHistory }) {
   const [text, setText] = useState('');
   const [jurisdiction, setJurisdiction] = useState('KZ');
   const [error, setError] = useState('');
+  const [errorDetail, setErrorDetail] = useState('');
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
@@ -44,7 +45,7 @@ function Input({ onResult, onSample, history, setHistory }) {
   };
 
   const submit = async () => {
-    setError('');
+    setError(''); setErrorDetail('');
     const useFiles = tab === 'file' ? files : [];
     const useText = tab === 'text' ? text.trim() : '';
     if (!useFiles.length && useText.length < 40) { setError(t('err.no_input')); return; }
@@ -63,6 +64,7 @@ function Input({ onResult, onSample, history, setHistory }) {
       const key = `err.${e.code}`;
       const msg = t(key) === key ? t('err.generic') : t(key);
       setError(msg);
+      setErrorDetail([e.code, e.detail].filter(Boolean).join(' · '));
       onResult({});
     } finally {
       setBusy(false);
@@ -128,7 +130,12 @@ function Input({ onResult, onSample, history, setHistory }) {
             </div>
           </div>
 
-          {error && <p className="error" role="alert">{error}</p>}
+          {error && (
+            <p className="error" role="alert">
+              {error}
+              {errorDetail && <small className="error-detail mono">{errorDetail}</small>}
+            </p>
+          )}
 
           <div className="scan-go">
             <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy}>{t('scan.go')}</button>

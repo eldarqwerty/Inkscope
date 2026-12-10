@@ -75,8 +75,8 @@ setInterval(() => {
 }, 60 * 1000).unref();
 
 // ---------- Gemini helpers ----------
-function httpError(status, code, message) {
-  return Object.assign(new Error(message || code), { status, code });
+function httpError(status, code, message, detail) {
+  return Object.assign(new Error(message || code), { status, code, detail });
 }
 
 let aiClient = null;
@@ -117,28 +117,53 @@ async function generateJson(model, systemInstruction, parts, schema, timeoutMs) 
 }
 
 let primaryCooldownUntil = 0;
+// Vercel stops the function at 60 s (vercel.json maxDuration). All attempts must finish
+// before that, otherwise the browser gets Vercel's own HTML error instead of our JSON.
+const TIME_BUDGET_MS = Number(process.env.AI_TIME_BUDGET_MS || 52000);
+// Last-resort alias that Google keeps pointed at a current Flash model.
+const SAFETY_MODEL = process.env.GEMINI_SAFETY_MODEL || 'gemini-flash-latest';
+
+// Google returns its error as a JSON string; keep only the human sentence.
+function shortReason(msg) {
+  let text = msg;
+  try { text = JSON.parse(msg.slice(msg.indexOf('{')))?.error?.message || msg; } catch { /* plain text */ }
+  return String(text).replace(/\s+/g, ' ').slice(0, 140);
+}
+
+function isKeyError(err) {
+  return /API key not valid|API_KEY_INVALID|PERMISSION_DENIED|API key expired/i.test(String(err?.message || ''));
+}
+
 async function callModel(systemInstruction, parts, schema) {
   getAi();
-  const attempts = Date.now() < primaryCooldownUntil || PRIMARY_MODEL === FALLBACK_MODEL
-    ? [[FALLBACK_MODEL, 45000], [FALLBACK_MODEL, 45000]]
-    : [[PRIMARY_MODEL, 20000], [FALLBACK_MODEL, 45000], [FALLBACK_MODEL, 45000]];
+  const deadline = Date.now() + TIME_BUDGET_MS;
+  const usePrimary = Date.now() >= primaryCooldownUntil;
+  const models = [...new Set([...(usePrimary ? [PRIMARY_MODEL] : []), FALLBACK_MODEL, SAFETY_MODEL])];
   let lastErr;
-  for (const [i, [model, timeout]] of attempts.entries()) {
-    if (i > 0) await new Promise(r => setTimeout(r, 600));
+  for (const [i, model] of models.entries()) {
+    const left = deadline - Date.now();
+    if (left < 6000) break;
+    if (i > 0) await new Promise(r => setTimeout(r, 400));
+    const timeout = Math.min(model === PRIMARY_MODEL ? 22000 : 40000, deadline - Date.now());
     try {
       return await generateJson(model, systemInstruction, parts, schema, timeout);
     } catch (err) {
       lastErr = err;
-      console.warn(`[inkscope] ${model} failed:`, err?.status || '', err?.message);
-      if (!isTransient(err)) break;
+      console.warn(`[inkscope] ${model} failed:`, err?.status || '', err?.code || '', err?.message);
+      // A bad key fails the same way on every model; anything else (busy, timeout,
+      // model retired or renamed, odd output) is worth one more try on the next model.
+      if (isKeyError(err)) break;
       if (model === PRIMARY_MODEL) primaryCooldownUntil = Date.now() + 5 * 60 * 1000;
     }
   }
   const msg = String(lastErr?.message || '');
-  if (/API key not valid|API_KEY_INVALID|PERMISSION_DENIED/.test(msg)) throw httpError(503, 'ai_key_invalid');
-  if (lastErr?.status === 429 || /RESOURCE_EXHAUSTED/.test(msg)) throw httpError(429, 'ai_busy');
-  if (lastErr?.name === 'AbortError') throw httpError(504, 'timeout');
-  throw httpError(lastErr?.status && lastErr.status < 600 ? lastErr.status : 502, lastErr?.code || 'ai_failed');
+  const detail = `${lastErr?.status || ''} ${shortReason(msg)}`.trim();
+  if (isKeyError(lastErr)) throw httpError(503, 'ai_key_invalid', msg, detail);
+  if (lastErr?.status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(msg)) throw httpError(429, 'ai_busy', msg, detail);
+  if (lastErr?.name === 'AbortError' || !lastErr) throw httpError(504, 'timeout', msg, detail);
+  if (lastErr?.status === 404 || /not found|is not supported/i.test(msg)) throw httpError(502, 'ai_model', msg, detail);
+  if (lastErr?.code && typeof lastErr.code === 'string') throw httpError(502, lastErr.code, msg, detail);
+  throw httpError(502, 'ai_failed', msg, detail);
 }
 
 // ---------- Analysis ----------
@@ -296,7 +321,12 @@ app.post('/api/analyze', aiRateLimit, upload.array('files', 8), async (req, res)
 
     res.json({ ...analysis, jurisdiction, lang, qaToken: saveQaSession(parts, lang) });
   } catch (err) {
-    res.status(err.status || 500).json({ error: err.code || 'analysis_failed' });
+    console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '', err?.message);
+    const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
+    // detail: a short technical reason (status + provider message, never the key) shown in small print,
+    // so the team can tell what broke without opening the server logs.
+    const detail = err?.detail || (typeof err?.code === 'string' ? '' : String(err?.message || '').slice(0, 160));
+    res.status(status).json({ error: typeof err?.code === 'string' ? err.code : 'analysis_failed', detail });
   } finally {
     for (const f of files) f.buffer = null;
   }

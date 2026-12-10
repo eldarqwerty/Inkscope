@@ -266,11 +266,19 @@
 .az-progress { display: grid; gap: 8px; max-width: 520px; }
 .az-bar { height: 8px; border-radius: 999px; background: var(--paper-2); overflow: hidden; border: 1px solid var(--rule); }
 .az-bar span {
-  display: block; height: 100%; border-radius: inherit; transition: width 1s linear;
-  background: linear-gradient(90deg, var(--ink), #6b4a00 55%, var(--gold));
-  background-size: 200% 100%; animation: az-shine 2.2s linear infinite;
+  position: relative; display: block; height: 100%; border-radius: inherit; transition: width 0.15s linear;
+  background: linear-gradient(90deg, #15803d, #22c55e 70%, #4ade80);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.45);
+  overflow: hidden;
 }
-@keyframes az-shine { to { background-position: -200% 0; } }
+/* a soft light sweeps along the green fill */
+.az-bar span::after {
+  content: ''; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  background-size: 40% 100%; background-repeat: no-repeat; background-position: -60% 0;
+  animation: az-shine 1.8s ease-in-out infinite;
+}
+@keyframes az-shine { from { background-position: -60% 0; } to { background-position: 160% 0; } }
 .az-meta { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); }
 
 .az-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: 1.06rem; }
@@ -302,5 +310,8 @@
   .az-stage { max-width: 300px; margin-inline: auto; width: 100%; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .az-bar span, .az-steps li.is-on .az-dot { animation: none; }
+  .az-bar span, .az-bar span::after, .az-steps li.is-on .az-dot { animation: none; }
 }
+
+/* technical reason under an error, for the team: small and quiet */
+.error-detail { display: block; margin-top: 6px; font-size: 0.74rem; opacity: 0.7; word-break: break-word; }
