@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Logo from './Logo.jsx';
-import { Link, useRouter } from '../lib/router.jsx';
+import { Link, toHref, useRouter } from '../lib/router.jsx';
 import { useI18n, LANG_LABEL } from '../i18n.jsx';
 import { scrollToTarget } from '../lib/motion.js';
 
@@ -44,8 +44,8 @@ export default function Nav() {
           <span className="brand-word">inkscope</span>
         </Link>
         <nav className="nav-links" aria-label="Main">
-          <a href="/#how" onClick={goSection('how')}>{t('nav.how')}</a>
-          <a href="/#law" onClick={goSection('law')}>{t('nav.law')}</a>
+          <a href={toHref("/#how")} onClick={goSection('how')}>{t('nav.how')}</a>
+          <a href={toHref("/#law")} onClick={goSection('law')}>{t('nav.law')}</a>
           <Link to="/privacy">{t('nav.privacy')}</Link>
         </nav>
         <div className="nav-right">

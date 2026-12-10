@@ -1,11 +1,12 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n, LANG_NAME } from '../i18n.jsx';
 import { useRouter } from '../lib/router.jsx';
 import { analyzeContract, warmUp, forgetQa, STATIC, MAX_UPLOAD_BYTES } from '../lib/api.js';
 import { loadHistory, saveToHistory, removeFromHistory, clearHistory } from '../lib/history.js';
-import { gsap, reducedMotion, scrollTop } from '../lib/motion.js';
+import { scrollTop } from '../lib/motion.js';
 import { SAMPLES, SAMPLE_ORDER, sampleAnalysis } from '../samples.js';
 import Results from './Results.jsx';
+import Analyzing from '../components/Analyzing.jsx';
 
 const MAX_FILES = 8;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -13,46 +14,6 @@ const OK_EXT = /\.(pdf|txt|jpe?g|png|webp|heic|heif)$/i;
 
 function fmtSize(b) {
   return b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`;
-}
-
-function Loading() {
-  const { t } = useI18n();
-  const [step, setStep] = useState(1);
-  const ref = useRef(null);
-  useEffect(() => {
-    const a = setTimeout(() => setStep(2), 2600);
-    const b = setTimeout(() => setStep(3), 9000);
-    return () => { clearTimeout(a); clearTimeout(b); };
-  }, []);
-  useLayoutEffect(() => {
-    if (reducedMotion()) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo('.ld-scan', { top: '-4%' }, { top: '100%', duration: 1.8, ease: 'sine.inOut', repeat: -1, yoyo: true });
-      gsap.fromTo('.ld-line', { '--hl': '0%' }, { '--hl': '100%', duration: 0.7, stagger: { each: 0.5, repeat: -1, repeatDelay: 2 }, ease: 'power2.inOut' });
-    }, ref);
-    return () => ctx.revert();
-  }, []);
-  return (
-    <section className="loading" ref={ref} aria-live="polite">
-      <div className="ld-paper" aria-hidden="true">
-        <div className="ld-scan" />
-        {[92, 78, 88, 64, 95, 72, 84, 58, 90, 70].map((w, i) => (
-          <span key={i} className={`ld-line ${i % 3 === 1 ? 'is-mark' : ''}`} style={{ width: `${w}%` }} />
-        ))}
-      </div>
-      <div className="ld-copy">
-        <h2 className="h2">{t('load.h')}</h2>
-        <ol className="ld-steps">
-          {[1, 2, 3].map(i => (
-            <li key={i} className={step === i ? 'is-on' : step > i ? 'is-done' : ''}>
-              <span className="ld-dot" />{t(`load.${i}`)}
-            </li>
-          ))}
-        </ol>
-        <p className="muted small">{t('load.slow')}</p>
-      </div>
-    </section>
-  );
 }
 
 function Input({ onResult, onSample, history, setHistory }) {
@@ -90,9 +51,9 @@ function Input({ onResult, onSample, history, setHistory }) {
     const useText = tab === 'text' ? text.trim() : '';
     if (!useFiles.length && useText.length < 40) { setError(t('err.no_input')); return; }
     setBusy(true);
-    onResult({ loading: true });
     const ctrl = new AbortController();
     abortRef.current = ctrl;
+    onResult({ loading: { files: useFiles, text: useText, cancel: () => { ctrl.abort(); setBusy(false); onResult({}); } } });
     try {
       const data = await analyzeContract({ files: useFiles, text: useText, lang: explainLang, jurisdiction, signal: ctrl.signal });
       const analysis = { ...data, sourceText: useText || '' };
@@ -261,7 +222,7 @@ export default function Scan() {
   return (
     <main className="page scan-page">
       <div className="wrap">
-        {state.loading && <Loading />}
+        {state.loading && <Analyzing files={state.loading.files} text={state.loading.text} onCancel={state.loading.cancel} />}
         <div hidden={Boolean(state.loading)}>
         <header className="page-head">
           <h1 className="h1">{t('scan.h1')}</h1>

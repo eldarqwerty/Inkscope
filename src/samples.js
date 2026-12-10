@@ -301,19 +301,27 @@ export const SAMPLES = {
   },
 };
 
+import { localizedSample } from './samplesI18n.js';
+
+// The sample's contract text in the interface language (Russian original otherwise).
+export function sampleText(id, lang) {
+  return localizedSample(id, lang)?.text ?? SAMPLES[id]?.text ?? '';
+}
+
 export const SAMPLE_ORDER = ['rent', 'job', 'loan'];
 
 export function sampleAnalysis(id, lang) {
   const s = SAMPLES[id];
   if (!s) return null;
   const L = ['en', 'ru', 'kk'].includes(lang) ? lang : 'en';
+  const loc = localizedSample(id, L);
   return {
     sampleId: id,
     jurisdiction: 'KZ',
     lang: L,
-    sourceText: s.text,
+    sourceText: loc ? loc.text : s.text,
     summary: { contractType: s.contractType, deadlineISO: s.deadlineISO, ...s.summary[L] },
-    flags: s.flags.map(({ t, ...rest }) => ({ ...rest, ...t[L] })),
+    flags: s.flags.map(({ t, ...rest }, i) => ({ ...rest, ...(loc ? { quote: loc.quotes[i] } : {}), ...t[L] })),
     missing: s.missing.map(({ t, ...rest }) => ({ ...rest, ...t[L] })),
   };
 }

@@ -113,12 +113,24 @@ h1, h2, h3 { margin: 0; font-weight: inherit; }
 .btn-ghost:hover { --bg: var(--card); }
 .btn-lg { padding: 18px 28px; min-height: 58px; font-size: 1.08rem; }
 .btn-sm { padding: 10px 16px; min-height: 42px; font-size: 0.92rem; }
-.textbtn, .textlink {
+.textbtn {
   background: none; border: 0; padding: 0; cursor: pointer; font-weight: 600; color: var(--ink);
   text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 4px;
   display: inline-flex; align-items: center; gap: 8px;
 }
-.textbtn:hover, .textlink:hover { text-decoration-color: var(--marker); text-decoration-thickness: 4px; }
+.textbtn:hover { text-decoration-color: var(--marker); text-decoration-thickness: 4px; }
+/* outlined pill link: fills with ink on hover and the arrow slides forward (like apple.com's Buy) */
+.textlink {
+  display: inline-flex; align-items: center; gap: 10px; padding: 11px 22px; border-radius: 999px;
+  border: 1.5px solid var(--ink); color: var(--ink); background: transparent;
+  font-weight: 600; text-decoration: none; cursor: pointer;
+  transition: background-color 0.25s var(--ease), color 0.25s var(--ease), border-color 0.25s, box-shadow 0.3s var(--ease);
+}
+.textlink svg { transition: transform 0.35s var(--ease); }
+.textlink:hover { background: var(--ink); color: #fff; box-shadow: 0 10px 24px -14px rgba(17, 19, 24, 0.55); }
+.textlink:hover svg { transform: translateX(4px); }
+.textlink:active { transform: scale(0.98); }
+.textlink:focus-visible { outline: 3px solid var(--marker); outline-offset: 3px; }
 .iconbtn {
   width: 40px; height: 40px; border-radius: 50%; border: 0; background: transparent; cursor: pointer;
   font-size: 1.3rem; line-height: 1; color: var(--muted);
@@ -216,3 +228,36 @@ h1, h2, h3 { margin: 0; font-weight: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
+
+/* ---------- New Year: per-section snow ---------- */
+.snow.snow-block { position: absolute; top: 0; left: 0; right: auto; bottom: auto; z-index: 3; pointer-events: none; }
+
+/* multicoloured garland: hangs at the top of the first screen, under the nav; it scrolls away with the page */
+.garland { position: absolute; left: 0; right: 0; pointer-events: none; z-index: 2; line-height: 0; }
+.garland svg { display: block; overflow: visible; }
+.top-garland { top: calc(var(--nav-h) - 3px); z-index: 45; }
+.garland-wire { stroke-dasharray: 1; stroke-dashoffset: 1; animation: wire-draw 1.6s cubic-bezier(.4, 0, .2, 1) 0.1s forwards; }
+@keyframes wire-draw { to { stroke-dashoffset: 0; } }
+.garland-hang { transform-box: view-box; transform-origin: 0 0; opacity: 0; animation: bulb-hang 1.5s cubic-bezier(.3, .7, .4, 1) both; }
+@keyframes bulb-hang {
+  0% { opacity: 0; transform: translateY(-18px) rotate(0deg); }
+  22% { opacity: 1; transform: translateY(0) rotate(24deg); }
+  42% { transform: rotate(-16deg); }
+  60% { transform: rotate(9deg); }
+  78% { transform: rotate(-4deg); }
+  100% { opacity: 1; transform: rotate(0deg); }
+}
+.garland-wire { stroke: #14532d; stroke-width: 1.6; }
+.garland.is-dark .garland-wire { stroke: #2f6b45; }
+.garland-cap { fill: #3f4a43; }
+.garland.is-dark .garland-cap { fill: #8a948d; }
+.garland-bulb {
+  fill: var(--c); filter: drop-shadow(0 0 3px var(--c)) drop-shadow(0 0 7px color-mix(in srgb, var(--c) 60%, transparent));
+  animation: bulb 2.8s ease-in-out infinite;
+}
+@keyframes bulb { 0%, 100% { opacity: 1; } 45% { opacity: 0.45; } 55% { opacity: 0.5; } }
+@media (prefers-reduced-motion: reduce) {
+  .garland-bulb, .garland-wire, .garland-hang { animation: none; }
+  .garland-wire { stroke-dashoffset: 0; } .garland-hang { opacity: 1; }
+}
+@media (max-width: 640px) { .garland-bulb { filter: drop-shadow(0 0 3px var(--c)); } }

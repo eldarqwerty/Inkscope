@@ -5,6 +5,12 @@ import Landing from './pages/Landing.jsx';
 import Scan from './pages/Scan.jsx';
 import Privacy from './pages/Privacy.jsx';
 import { useRouter } from './lib/router.jsx';
+import Snow from './components/Snow.jsx';
+import Garland from './components/Garland.jsx';
+import { isHolidaySeason } from './lib/season.js';
+
+const HOLIDAY = isHolidaySeason();
+if (HOLIDAY) document.documentElement.classList.add('holiday');
 import { scrollTop, ScrollTrigger } from './lib/motion.js';
 
 const TITLES = {
@@ -29,8 +35,10 @@ export default function App() {
   return (
     <>
       <Nav />
+      {HOLIDAY && <Garland className="top-garland" />}
       {page}
       <Footer />
+      {HOLIDAY && <Snow color="92, 136, 196" />}
     </>
   );
 }

@@ -1,0 +1,57 @@
+// A small decorative Christmas tree: three faceted tiers, a gold star,
+// a bead garland, twinkling lights and two gifts. Purely visual.
+const LIGHTS = [
+  [100, 54, '#ffd24a'], [89, 72, '#ef4444'], [112, 68, '#3b82f6'],
+  [90, 96, '#22d3ee'], [80, 114, '#facc15'], [106, 120, '#ec4899'], [124, 106, '#22c55e'],
+  [78, 144, '#3b82f6'], [122, 142, '#ef4444'], [100, 152, '#facc15'],
+  [64, 172, '#ec4899'], [88, 178, '#22c55e'], [114, 176, '#f97316'], [138, 166, '#22d3ee'],
+];
+
+export default function XmasTree({ className = '' }) {
+  return (
+    <svg className={`xmas-tree ${className}`} viewBox="0 0 200 240" aria-hidden="true">
+      <defs>
+        <radialGradient id="xt-glow" cx="50%" cy="50%" r="50%">
+          <stop offset="0" stopColor="#ffe08a" stopOpacity="0.9" />
+          <stop offset="1" stopColor="#ffc83d" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="100" cy="222" rx="78" ry="7" fill="rgba(0,0,0,0.35)" />
+      <rect x="91" y="192" width="18" height="26" rx="2" fill="#6b4423" />
+      <rect x="91" y="192" width="8" height="26" rx="2" fill="#7d5130" />
+
+      {/* tiers: light left half, dark right half */}
+      <path d="M100 100 L28 190 Q64 202 100 203 Z" fill="#23824f" />
+      <path d="M100 100 L172 190 Q136 202 100 203 Z" fill="#165c37" />
+      <path d="M100 58 L50 130 Q75 140 100 141 Z" fill="#2a9158" />
+      <path d="M100 58 L150 130 Q125 140 100 141 Z" fill="#1a6a40" />
+      <path d="M100 28 L68 82 Q84 89 100 90 Z" fill="#32a064" />
+      <path d="M100 28 L132 82 Q116 89 100 90 Z" fill="#1f7646" />
+
+      {/* bead garland */}
+      <g className="xt-beads">
+        <path d="M76 80 Q102 92 128 76" />
+        <path d="M60 126 Q102 142 142 120" />
+        <path d="M42 184 Q100 204 162 176" />
+      </g>
+
+      {LIGHTS.map(([x, y, c], i) => (
+        <circle key={i} cx={x} cy={y} r="4.2" className="xt-light"
+          style={{ '--c': c, animationDelay: `${-((i * 0.61) % 2.6).toFixed(2)}s` }} />
+      ))}
+
+      {/* gifts */}
+      <rect x="40" y="200" width="32" height="22" rx="2" fill="#d7263d" />
+      <rect x="53" y="200" width="6" height="22" fill="#ffc83d" />
+      <path d="M56 200 q-9 -9 -12 -2 q4 4 12 2 q9 -9 12 -2 q-4 4 -12 2" fill="none" stroke="#ffc83d" strokeWidth="2" />
+      <rect x="128" y="204" width="28" height="18" rx="2" fill="#2563eb" />
+      <rect x="139" y="204" width="6" height="18" fill="#f8fafc" />
+      <rect x="128" y="210" width="28" height="5" fill="#f8fafc" />
+
+      {/* star */}
+      <circle cx="100" cy="24" r="20" fill="url(#xt-glow)" className="xt-halo" />
+      <path className="xt-star" fill="#ffc83d"
+        d="M100 10 L104.1 19.4 L114.3 20.4 L106.6 27.2 L108.8 37.2 L100 32 L91.2 37.2 L93.4 27.2 L85.7 20.4 L95.9 19.4 Z" />
+    </svg>
+  );
+}

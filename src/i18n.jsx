@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { HASH, langFromUrl, langSlug, splitLang } from './lib/lang.js';
 import { LAW_REFS } from '../shared/kzLaw.js';
 
 const N = Object.keys(LAW_REFS).length;
@@ -53,6 +54,8 @@ const STR = {
     'law.stat3': 'contract types',
     'law.stat4': 'files stored',
     'law.checked': 'Base checked on adilet.zan.kz',
+    'law.more': 'Show all {n} articles',
+    'law.less': 'Show fewer',
 
     'feat.kicker': 'What you get',
     'feat.h2': 'More than a list of red flags.',
@@ -82,6 +85,11 @@ const STR = {
     'priv.more': 'Read the full privacy note',
 
     'faq.h2': 'Questions',
+    'faq.side': 'Short answers to what people ask most. Still unsure? Open a sample check and see exactly what you would get.',
+    'faq.sample': 'Open a sample',
+    'ny.badge': 'Happy New Year 2027',
+    'ny.title': 'New year, new contract?',
+    'ny.text': 'January is when people move, change jobs and take loans after the holidays. Check the contract before you sign it.',
     'faq.q1': 'Is this legal advice?',
     'faq.a1': 'No. inkscope explains a contract and points to the law. For a dispute or a big decision, talk to a lawyer — and bring the inkscope report with you.',
     'faq.q2': 'How accurate is it?',
@@ -129,6 +137,15 @@ const STR = {
     'load.2': 'Checking clauses against the law',
     'load.3': 'Writing your report',
     'load.slow': 'Long contracts can take up to a minute.',
+    'load.page': 'Page {n} of {m}',
+    'load.feed': 'Comparing with',
+    'load.tip': 'While you wait',
+    'load.tip1': 'For most jobs, probation can last no more than 3 months.',
+    'load.tip2': 'On a personal microloan the lender may charge only interest and a late penalty. "Service fees" are not allowed.',
+    'load.tip3': 'Annual paid leave is at least 24 calendar days.',
+    'load.tip4': 'By default, major repairs of a rented flat are the landlord\'s job, not yours.',
+    'load.tip5': 'Keep your own signed copy of every contract. Without it, it is hard to prove what you agreed to.',
+    'load.cancel': 'Cancel',
 
     'res.back': 'New check',
     'res.copy': 'Copy summary',
@@ -246,6 +263,8 @@ const STR = {
     'law.stat3': 'типа договоров',
     'law.stat4': 'файлов хранится',
     'law.checked': 'База сверена с adilet.zan.kz',
+    'law.more': 'Показать все {n} статей',
+    'law.less': 'Свернуть',
 
     'feat.kicker': 'Что ты получаешь',
     'feat.h2': 'Больше, чем список рисков.',
@@ -275,6 +294,11 @@ const STR = {
     'priv.more': 'Подробнее о приватности',
 
     'faq.h2': 'Вопросы',
+    'faq.side': 'Короткие ответы на самые частые вопросы. Сомневаешься? Открой пример проверки и посмотри, что получишь.',
+    'faq.sample': 'Открыть пример',
+    'ny.badge': 'С Новым 2027 годом',
+    'ny.title': 'Новый год — новый договор?',
+    'ny.text': 'В январе переезжают, меняют работу и берут займы после праздников. Проверь договор до того, как подпишешь.',
     'faq.q1': 'Это юридическая консультация?',
     'faq.a1': 'Нет. inkscope объясняет договор и указывает на закон. При споре или крупной сделке обратись к юристу — и возьми с собой отчёт inkscope.',
     'faq.q2': 'Насколько это точно?',
@@ -322,6 +346,15 @@ const STR = {
     'load.2': 'Сверяем пункты с законом',
     'load.3': 'Готовим отчёт',
     'load.slow': 'Длинный договор может занять до минуты.',
+    'load.page': 'Страница {n} из {m}',
+    'load.feed': 'Сверяем с',
+    'load.tip': 'Пока ждёшь',
+    'load.tip1': 'Для большинства работ испытательный срок — не больше 3 месяцев.',
+    'load.tip2': 'По потребительскому микрокредиту МФО может брать только вознаграждение и неустойку. «Сервисные сборы» запрещены.',
+    'load.tip3': 'Ежегодный оплачиваемый отпуск — не меньше 24 календарных дней.',
+    'load.tip4': 'По общему правилу капитальный ремонт съёмной квартиры делает хозяин, а не ты.',
+    'load.tip5': 'Храни свой подписанный экземпляр договора. Без него трудно доказать, о чём вы договорились.',
+    'load.cancel': 'Отменить',
 
     'res.back': 'Новая проверка',
     'res.copy': 'Скопировать итог',
@@ -439,6 +472,8 @@ const STR = {
     'law.stat3': 'шарт түрі',
     'law.stat4': 'сақталатын файл',
     'law.checked': 'База adilet.zan.kz-пен салыстырылды',
+    'law.more': 'Барлық {n} баптың тізімін көрсету',
+    'law.less': 'Жасыру',
 
     'feat.kicker': 'Не аласың',
     'feat.h2': 'Тәуекелдер тізімінен де көп.',
@@ -468,6 +503,11 @@ const STR = {
     'priv.more': 'Құпиялылық туралы толығырақ',
 
     'faq.h2': 'Сұрақтар',
+    'faq.side': 'Ең жиі қойылатын сұрақтарға қысқа жауаптар. Күмәнің бар ма? Тексеру мысалын ашып, не алатыныңды көр.',
+    'faq.sample': 'Мысалды ашу',
+    'ny.badge': '2027 жаңа жылың құтты болсын',
+    'ny.title': 'Жаңа жыл — жаңа шарт па?',
+    'ny.text': 'Қаңтарда көшеді, жұмыс ауыстырады, мерекеден кейін қарыз алады. Шартқа қол қоймас бұрын тексер.',
     'faq.q1': 'Бұл заң кеңесі ме?',
     'faq.a1': 'Жоқ. inkscope шартты түсіндіріп, заңға нұсқайды. Дау немесе үлкен шешім болса, заңгерге жүгін — inkscope есебін ала бар.',
     'faq.q2': 'Қаншалықты дәл?',
@@ -515,6 +555,15 @@ const STR = {
     'load.2': 'Тармақтарды заңмен салыстырамыз',
     'load.3': 'Есеп дайындаймыз',
     'load.slow': 'Ұзын шарт бір минутқа дейін созылуы мүмкін.',
+    'load.page': '{m} беттің {n}-сі',
+    'load.feed': 'Салыстырып жатырмыз',
+    'load.tip': 'Күтіп тұрғанда',
+    'load.tip1': 'Жұмыстардың көбінде сынақ мерзімі 3 айдан аспауы керек.',
+    'load.tip2': 'Жеке микрокредит бойынша МҚҰ тек сыйақы мен тұрақсыздық айыбын ала алады. «Сервистік алымдарға» тыйым салынған.',
+    'load.tip3': 'Жыл сайынғы ақылы демалыс кемінде 24 күнтізбелік күн.',
+    'load.tip4': 'Жалпы ереже бойынша жалға алынған пәтердің күрделі жөндеуін сен емес, иесі жасайды.',
+    'load.tip5': 'Қол қойылған шарттың өз данаңды сақта. Онсыз не туралы келіскеніңді дәлелдеу қиын.',
+    'load.cancel': 'Болдырмау',
 
     'res.back': 'Жаңа тексеру',
     'res.copy': 'Қорытындыны көшіру',
@@ -590,6 +639,8 @@ export const LANG_NAME = { en: 'English', ru: 'Русский', kk: 'Қазақ�
 const I18nCtx = createContext(null);
 
 function detect() {
+  const fromUrl = langFromUrl();
+  if (fromUrl && STR[fromUrl]) return fromUrl;
   let saved = null;
   try { saved = localStorage.getItem('inkscope.lang'); } catch { /* storage blocked */ }
   if (saved && STR[saved]) return saved;
@@ -599,17 +650,47 @@ function detect() {
   return 'en';
 }
 
+// The address for the same page in another language: /ru/scan -> /kz/scan (or #ru/scan -> #kz/scan).
+function addressFor(lang) {
+  const slug = langSlug(lang);
+  if (HASH) {
+    const rest = splitLang('/' + window.location.hash.replace(/^#\/?/, '')).rest;
+    return `#${slug}${rest === '/' ? '' : rest}`;
+  }
+  const rest = splitLang(window.location.pathname).rest;
+  return `/${slug}${rest === '/' ? '' : rest}${window.location.search}${window.location.hash}`;
+}
+
 export function I18nProvider({ children }) {
-  const [lang, setLang] = useState(detect);
+  const [lang] = useState(detect);
   useEffect(() => {
     try { localStorage.setItem('inkscope.lang', lang); } catch { /* storage blocked */ }
     document.documentElement.lang = lang;
+    // Put the language into the address if it is not there yet (/ -> /ru).
+    if (langFromUrl() !== lang) {
+      const to = addressFor(lang);
+      try {
+        if (HASH) window.history.replaceState(null, '', window.location.pathname + window.location.search + to);
+        else window.history.replaceState(null, '', to);
+      } catch { /* sandboxed frame */ }
+    }
+  }, [lang]);
+  // Switching language loads the page again at the new address, like a classic multilingual site.
+  const setLang = useCallback(next => {
+    if (next === lang || !STR[next]) return;
+    try { localStorage.setItem('inkscope.lang', next); } catch { /* storage blocked */ }
+    if (HASH) {
+      window.location.hash = addressFor(next);
+      window.location.reload();
+    } else {
+      window.location.assign(addressFor(next));
+    }
   }, [lang]);
   const value = useMemo(() => ({
     lang,
     setLang,
     t: key => STR[lang][key] ?? STR.en[key] ?? key,
-  }), [lang]);
+  }), [lang, setLang]);
   return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
 }
 

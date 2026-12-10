@@ -4,13 +4,16 @@ import SplitReveal from '../components/SplitReveal.jsx';
 import Reveal from '../components/Reveal.jsx';
 import CountUp from '../components/CountUp.jsx';
 import SpotlightCard from '../components/SpotlightCard.jsx';
+import XmasTree from '../components/XmasTree.jsx';
+import { isHolidaySeason } from '../lib/season.js';
+import CheckedOn from '../components/CheckedOn.jsx';
 import LawChip from '../components/LawChip.jsx';
 import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { gsap, reducedMotion } from '../lib/motion.js';
 import { warmUp } from '../lib/api.js';
-import { ACTS, LAW_REFS, LAW_BASE_CHECKED_ON, lawLabel } from '../../shared/kzLaw.js';
-import { SAMPLES, SAMPLE_ORDER } from '../samples.js';
+import { ACTS, LAW_REFS, LAW_BASE_CHECKED_ON, lawLabel, lawUrl } from '../../shared/kzLaw.js';
+import { SAMPLES, SAMPLE_ORDER, sampleText } from '../samples.js';
 
 const LAW_COUNT = Object.keys(LAW_REFS).length;
 
@@ -125,11 +128,17 @@ function How() {
 function LawBase() {
   const { t, lang } = useI18n();
   const ids = Object.keys(LAW_REFS);
-  const row = ids.map(id => (
-    <span className="lb-item" key={id}>
+  // Each chip opens the full act on the official site. The second copy only exists for the endless loop.
+  const makeRow = copy => ids.map(id => (
+    <a
+      className="lb-item" key={`${copy}-${id}`}
+      href={lawUrl(id, lang)} target="_blank" rel="noreferrer"
+      aria-hidden={copy ? true : undefined} tabIndex={copy ? -1 : undefined}
+    >
       <span className="mono">{lawLabel(id, lang)}</span>
       {LAW_REFS[id].title[lang] || LAW_REFS[id].title.en}
-    </span>
+      <svg className="lb-ext" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 2.5h6v6M9.5 2.5 2.5 9.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+    </a>
   ));
   return (
     <section className="section lawbase" id="law">
@@ -152,9 +161,9 @@ function LawBase() {
         </Reveal>
       </div>
       <div className="marquee" aria-label={t('law.kicker')}>
-        <div className="marquee-track">{row}{row}</div>
+        <div className="marquee-track">{makeRow(0)}{makeRow(1)}</div>
       </div>
-      <p className="wrap lb-checked mono">{t('law.checked')} · {LAW_BASE_CHECKED_ON}</p>
+      <p className="wrap lb-checked mono"><CheckedOn /> · {LAW_BASE_CHECKED_ON}</p>
     </section>
   );
 }
@@ -211,7 +220,7 @@ function Samples() {
             return (
               <Link to={`/scan?sample=${id}`} className="sample-card" key={id} data-reveal>
                 <div className="sample-paper" aria-hidden="true">
-                  {s.text.split('\n').filter(Boolean).slice(0, 9).map((l, i) => <span key={i}>{l}</span>)}
+                  {sampleText(id, lang).split('\n').filter(Boolean).slice(0, 9).map((l, i) => <span key={i}>{l}</span>)}
                 </div>
                 <div className="sample-body">
                   <span className="tag">{t(`res.type.${s.contractType}`)}</span>
@@ -261,7 +270,25 @@ function Faq() {
   return (
     <section className="section faq">
       <div className="wrap faq-grid">
-        <SplitReveal className="h2">{t('faq.h2')}</SplitReveal>
+        <div className="faq-side">
+          <SplitReveal className="h2">{t('faq.h2')}</SplitReveal>
+          <p className="faq-lead">{t('faq.side')}</p>
+          <Link to="/scan?sample=rent" className="textlink">{t('faq.sample')} <Arrow /></Link>
+          {isHolidaySeason() && (
+            <div className="ny-card">
+              <svg className="ny-flake" width="40" height="40" viewBox="0 0 40 40" aria-hidden="true">
+                <g stroke="currentColor" strokeWidth="2" strokeLinecap="round" fill="none">
+                  <path d="M20 3v34M5.3 11.5l29.4 17M5.3 28.5l29.4-17" />
+                  <path d="m15.5 6.5 4.5 4 4.5-4M15.5 33.5l4.5-4 4.5 4M6.6 17.6l6.1-.9-2.4-5.5M33.4 22.4l-6.1.9 2.4 5.5M6.6 22.4l6.1.9-2.4 5.5M33.4 17.6l-6.1-.9 2.4-5.5" />
+                </g>
+              </svg>
+              <p className="ny-badge">{t('ny.badge')}</p>
+              <h3 className="ny-title">{t('ny.title')}</h3>
+              <p className="ny-text">{t('ny.text')}</p>
+              <Link to="/scan" className="btn btn-marker btn-sm">{t('nav.cta')}</Link>
+            </div>
+          )}
+        </div>
         <div className="faq-list">
           {[1, 2, 3, 4, 5].map(i => (
             <div className={`faq-item ${open === i ? 'is-open' : ''}`} key={i}>
@@ -288,6 +315,7 @@ function FinalCta() {
         </SplitReveal>
         <Link to="/scan" className="btn btn-light btn-lg">{t('hero.cta')} <Arrow /></Link>
       </div>
+      {isHolidaySeason() && <XmasTree className="final-tree" />}
     </section>
   );
 }

@@ -1,3 +1,4 @@
+import CheckedOn from './CheckedOn.jsx';
 import Logo from './Logo.jsx';
 import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
@@ -19,7 +20,7 @@ export default function Footer() {
           <a href="https://adilet.zan.kz" target="_blank" rel="noreferrer">adilet.zan.kz</a>
         </div>
         <p className="footer-meta mono">
-          {t('law.checked')} · {LAW_BASE_CHECKED_ON} · © 2026 inkscope · {t('footer.made')}
+          <CheckedOn /> · {LAW_BASE_CHECKED_ON} · © 2026 inkscope · {t('footer.made')}
         </p>
       </div>
     </footer>

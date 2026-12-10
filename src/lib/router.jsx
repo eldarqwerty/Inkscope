@@ -1,31 +1,46 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 
-// Two modes: normal paths (/scan?sample=loan) on a real server, or #hash routes
-// (#scan, #sample-loan, #privacy) for static hosting inside a sandboxed frame.
-const HASH = import.meta.env.VITE_HASH_ROUTER === '1';
+import { HASH, splitLang, currentSlug } from './lang.js';
+
+// Two modes: normal paths (/ru/scan?sample=loan) on a real server, or #hash routes
+// (#ru/scan, #ru/sample-loan, #ru/privacy) for static hosting inside a sandboxed frame.
+// Every address starts with the language; the app itself works with paths without it.
 
 function fromHash(hash) {
-  const h = (hash || '').replace(/^#/, '');
+  const h = splitLang('/' + (hash || '').replace(/^#\/?/, '')).rest.replace(/^\//, '');
   if (h === 'scan') return { path: '/scan', search: '' };
   if (h.startsWith('sample-')) return { path: '/scan', search: `?sample=${h.slice(7)}` };
   if (h === 'privacy') return { path: '/privacy', search: '' };
   return { path: '/', search: '' };
 }
 
-function toHash(to) {
+function hashRoute(to) {
   const url = new URL(to, 'http://x');
   if (url.pathname.startsWith('/scan')) {
     const sample = url.searchParams.get('sample');
-    return sample ? `#sample-${sample}` : '#scan';
+    return sample ? `/sample-${sample}` : '/scan';
   }
-  if (url.pathname.startsWith('/privacy')) return '#privacy';
-  return '#';
+  if (url.pathname.startsWith('/privacy')) return '/privacy';
+  return '';
 }
 
-export const toHref = to => (HASH ? toHash(to) : to);
+function toHash(to) {
+  return `#${currentSlug()}${hashRoute(to)}`;
+}
+
+// '/scan?x=1#how' -> '/ru/scan?x=1#how'
+function withLang(to) {
+  const url = new URL(to, 'http://x');
+  const p = url.pathname === '/' ? '' : url.pathname;
+  return `/${currentSlug()}${p}${url.search}${url.hash}`;
+}
+
+export const toHref = to => (HASH ? toHash(to) : withLang(to));
 
 function current() {
-  return HASH ? fromHash(window.location.hash) : { path: window.location.pathname, search: window.location.search };
+  return HASH
+    ? fromHash(window.location.hash)
+    : { path: splitLang(window.location.pathname).rest, search: window.location.search };
 }
 
 const RouterCtx = createContext(null);
@@ -40,23 +55,20 @@ export function RouterProvider({ children }) {
   const navigate = useCallback((to, { replace = false } = {}) => {
     if (HASH) {
       const h = toHash(to);
-      if (h === '#') {
-        try { window.history.pushState(null, '', window.location.pathname + window.location.search); } catch { /* ignore */ }
-        setLoc({ path: '/', search: '' });
-      } else if (window.location.hash !== h) {
+      if (window.location.hash !== h) {
         window.location.hash = h;
       } else {
         setLoc(fromHash(h));
       }
       return;
     }
-    const url = new URL(to, window.location.origin);
+    const url = new URL(withLang(to), window.location.origin);
     if (url.pathname + url.search === window.location.pathname + window.location.search && url.hash) {
       document.querySelector(url.hash)?.scrollIntoView({ behavior: 'smooth' });
       return;
     }
     window.history[replace ? 'replaceState' : 'pushState']({}, '', url.pathname + url.search + url.hash);
-    setLoc({ path: url.pathname, search: url.search, hash: url.hash });
+    setLoc({ path: splitLang(url.pathname).rest, search: url.search, hash: url.hash });
   }, []);
   return <RouterCtx.Provider value={{ ...loc, navigate }}>{children}</RouterCtx.Provider>;
 }
