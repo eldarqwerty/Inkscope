@@ -52,3 +52,31 @@ test('API checks source evidence before returning the report', async t => {
   assert.equal(other.status, 422);
   assert.equal((await other.json()).error, 'unreadable');
 });
+
+test('follow-up requests work with pasted text and no prior analysis session', async t => {
+  process.env.VERCEL = '1';
+  process.env.GEMINI_API_KEY = 'test-only';
+  process.env.GEMINI_MODEL = 'gemini-test';
+  const { default: app } = await import('../server/index.js');
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+
+  const request = globalThis.fetch;
+  const answer = { answer: 'Three months.', quote: 'Срок составляет 3 месяца' };
+  const model = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(answer) }] }, finishReason: 'STOP' }],
+  }));
+  const ask = body => request(`http://127.0.0.1:${server.address().port}/api/ask`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question: 'How long?', lang: 'en', ...body }),
+  });
+  const missing = await ask({ qaToken: 'expired-legacy-token' });
+  assert.equal(missing.status, 410);
+  assert.equal(model.mock.callCount(), 0);
+  const res = await ask({ contractText: 'Трудовой договор. Срок составляет 3 месяца.' });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), answer);
+  assert.equal(model.mock.callCount(), 1);
+});

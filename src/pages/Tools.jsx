@@ -39,12 +39,14 @@ export function Templates() {
   </div></main>;
 }
 
-export function RuleChecks({ text }) {
+export function RuleChecks({ text, showEmpty = false }) {
   const matches = checkTerms(text);
   const l = useLabels();
-  if (!matches.length) return null;
+  if (!matches.length && !showEmpty) return null;
   return <section className="panel card">
     <strong>{l('', 'Проверка по правилам РК · сверь контекст и исключения','KZ rules · verify context and exceptions','ҚР ережелері · мәнмәтін мен ерекшеліктерді тексеріңіз')}</strong>
+    <p className="small muted">{l('', 'Три локальных правила для русскоязычных трудовых договоров: рабочая неделя, отпуск и испытательный срок. Текст для этой проверки остаётся в браузере.', 'Three rules for Russian-language employment contracts check workweek, leave and probation. This check runs in your browser.', 'Үш ереже орыс тіліндегі еңбек шарттарында жұмыс аптасын, демалыс пен сынақ мерзімін тексереді. Тексеру браузерде орындалады.')}</p>
+    {!matches.length && <p className="small">{l('', 'Совпадений с правилами нет. Нужна полная проверка договора.', 'No rule matched. The contract still needs a full review.', 'Ережелерге сәйкестік табылмады. Шартты толық тексеру қажет.')}</p>}
     {matches.map(({id,quote}) => <div key={id}><q>{quote}</q><LawChip id={id} showRule /></div>)}
   </section>;
 }

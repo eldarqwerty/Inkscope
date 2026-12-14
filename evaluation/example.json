@@ -1,0 +1,8 @@
+[
+  {
+    "id": "synthetic-example",
+    "expected": ["clause-3:fee", "clause-4:penalty"],
+    "reported": ["clause-3:fee", "clause-5:ambiguous"],
+    "critical": ["clause-4:penalty"]
+  }
+]

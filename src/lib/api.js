@@ -65,14 +65,14 @@ export async function analyzeContract({ files, text, lang, jurisdiction, signal 
   return result;
 }
 
-export async function askContract({ question, lang, qaToken, contractText }) {
+export async function askContract({ question, lang, contractText }) {
   if (STATIC) throw staticError();
   let res;
   try {
     res = await fetch(`${API}/api/ask`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...await authHeaders() },
-      body: JSON.stringify({ question: redact(question), lang, qaToken, contractText: redact(contractText || '') }),
+      body: JSON.stringify({ question: redact(question), lang, contractText: redact(contractText || '') }),
     });
   } catch {
     throw netError();
@@ -80,14 +80,6 @@ export async function askContract({ question, lang, qaToken, contractText }) {
   const result = await parse(res);
   localUsage('questions');
   return result;
-}
-
-export function forgetQa(qaToken) {
-  if (!qaToken || STATIC) return;
-  const body = JSON.stringify({ qaToken });
-  try {
-    navigator.sendBeacon?.(`${API}/api/qa/forget`, new Blob([body], { type: 'application/json' }));
-  } catch { /* ignore */ }
 }
 
 // Wake a sleeping backend (free hosting) while the visitor reads the landing page.

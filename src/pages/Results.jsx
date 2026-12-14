@@ -188,7 +188,7 @@ function Ask({ a }) {
     setMsgs(m => [...m, { role: 'user', text }]);
     setBusy(true);
     try {
-      const res = await askContract({ question: text, lang: a.lang || 'en', qaToken: a.qaToken, contractText: a.sourceText });
+      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText });
       setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote }]);
     } catch (e) {
       const offline = ['network', 'ai_not_configured', 'ai_key_invalid', 'static'].includes(e.code);
@@ -244,7 +244,7 @@ export default function Results({ analysis: a, onBack }) {
       gsap.fromTo('.doc .hl', { '--hl': '0%' }, { '--hl': '100%', duration: 0.6, ease: 'power2.inOut', stagger: { amount: .36 }, delay: .2 });
     }, root);
     return () => ctx.revert();
-  }, [a.sampleId, a.qaToken, a.summary?.title]);
+  }, [a]);
 
   const jump = i => {
     const doc = docRef.current;
@@ -307,7 +307,7 @@ export default function Results({ analysis: a, onBack }) {
             ))}
           </div>
           <Missing a={a} />
-          <Ask a={a} />
+          {a.sourceText?.length >= 40 ? <Ask a={a} /> : <p className="muted small">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
           <p className="disclaimer">{t('res.disclaimer')}</p>
         </div>
 

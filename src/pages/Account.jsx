@@ -34,7 +34,7 @@ function useAccount() {
 }
 
 const plans = [
-  ['Free',3,1,3], ['Pro',50,20,100], ['Business',300,100,500],
+  ['Pro',50,20,100], ['Business',300,100,500],
 ];
 const metrics = ['scans','drafts','questions'];
 
@@ -62,13 +62,32 @@ export function Pricing() {
   return <main className="page"><div className="wrap suite">
     <header className="page-head"><p className="kicker">{l('free')}</p><h1 className="h1">{l('pricing')}</h1><p className="lead">{l('beta')}</p></header>
     {profile?.role === 'founder' && <FounderBadge />}
-    <div className="plans">{plans.map(([name,...limits],i) => <section className={'panel card plan '+(i===0?'active-plan':'')} key={name}>
-      <h2 className="h3">{name}</h2>
-      <div><strong className="price">{prices[name.toLowerCase()].toLocaleString('ru-RU')} ₸</strong> / {l('month')}</div>
-      <dl>{metrics.map((key,j) => <div className="pair" key={key}><dt>{l(key)}</dt><dd className="mono">{limits[j]}</dd></div>)}</dl>
-      {i===0 ? <Link className="btn btn-marker" to="/scan">{t('nav.cta')} →</Link> : interest(name.toLowerCase())}
-    </section>)}</div>
-    <div className="panel card pair"><strong>{l('single')} · {prices.single} ₸</strong>{interest('single')}</div>
+    <div className="plans">
+      <section className="panel card plan active-plan">
+        <h2 className="h3">{l('', 'Бесплатная бета', 'Free beta', 'Тегін бета')}</h2>
+        <Link className="btn btn-marker" to="/scan">{t('nav.cta')} →</Link>
+      </section>
+      <section className="panel card plan">
+        <h2 className="h3">{l('single')}</h2>
+        <div><strong className="price">{prices.single} ₸</strong></div>
+        <p className="muted">{l('', 'Предварительная цена одной проверки после беты.', 'Proposed price for one check after beta.', 'Бетадан кейінгі бір тексерудің болжамды бағасы.')}</p>
+        {interest('single')}
+      </section>
+      <section className="panel card plan">
+        <h2 className="h3">{l('', 'Пилот для вузов', 'University pilot', 'ЖОО пилоты')}</h2>
+        <p>{l('', 'Занятие по финансовой грамотности с учебными договорами и замером результатов до и после использования Inkscope.', 'A financial literacy pilot using practice contracts to measure how students spot risks with and without Inkscope.', 'Оқу шарттары арқылы студенттердің тәуекелдерді Inkscope көмегімен және өздігінен анықтауын салыстыратын қаржылық сауаттылық пилоты.')}</p>
+        <p className="muted">{l('', 'Программа и цена обсуждаются с вузом.', 'Scope and pricing are agreed with each university.', 'Бағдарлама мен баға ЖОО-мен келісіледі.')}</p>
+      </section>
+    </div>
+    <details className="panel card">
+      <summary>{l('', 'Планируемые подписки', 'Planned subscriptions', 'Жоспарланған жазылымдар')}</summary>
+      <div className="plans">{plans.map(([name,...limits]) => <section className="panel card plan" key={name}>
+        <h2 className="h3">{name}</h2>
+        <div><strong className="price">{prices[name.toLowerCase()].toLocaleString('ru-RU')} ₸</strong> / {l('month')}</div>
+        <dl>{metrics.map((key,j) => <div className="pair" key={key}><dt>{l(key)}</dt><dd className="mono">{limits[j]}</dd></div>)}</dl>
+        {interest(name.toLowerCase())}
+      </section>)}</div>
+    </details>
     {message && <p role="alert">{l(message)}</p>}
     <p className="muted">{l('', 'В бете действуют технические ограничения на частоту запросов. Ручное создание, сравнение и экспорт доступны без ИИ.','Beta requests are rate limited. Manual drafting, comparison and export work without AI.','Бетада сұрау жиілігі шектелген. Қолмен жасау, салыстыру және экспорт ЖИ-сіз жұмыс істейді.')}</p>
     <Link to="/account">{l('account')} →</Link>

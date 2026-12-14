@@ -4,7 +4,6 @@ import { redact } from '../shared/privacy.js';
 import { leaseKeys, leaseTerms } from '../shared/lease.js';
 import 'dotenv/config';
 import { groundFlags, TEXT_LIMIT } from '../shared/evidence.js';
-import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -75,22 +74,6 @@ function aiRateLimit(req, res, next) {
   if (rateBuckets.size > 2000) rateBuckets.clear();
   next();
 }
-
-// ---------- RAM-only Q&A context (deleted after 20 min or on request) ----------
-const QA_TTL_MS = 20 * 60 * 1000;
-const qaSessions = new Map();
-function saveQaSession(parts, language) {
-  const now = Date.now();
-  for (const [k, v] of qaSessions) if (now - v.createdAt > QA_TTL_MS) qaSessions.delete(k);
-  while (qaSessions.size >= 40) qaSessions.delete(qaSessions.keys().next().value);
-  const token = crypto.randomUUID();
-  qaSessions.set(token, { parts, language, createdAt: now });
-  return token;
-}
-setInterval(() => {
-  const now = Date.now();
-  for (const [k, v] of qaSessions) if (now - v.createdAt > QA_TTL_MS) qaSessions.delete(k);
-}, 60 * 1000).unref();
 
 // ---------- Gemini helpers ----------
 function httpError(status, code, message, detail) {
@@ -446,7 +429,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    res.json({ ...analysis, jurisdiction, lang, qaToken: saveQaSession(parts, lang) });
+    res.json({ ...analysis, jurisdiction, lang });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
@@ -468,13 +451,9 @@ app.post('/api/ask', countUsage, aiRateLimit, async (req, res) => {
     const question = redact(String(req.body?.question || '').trim().slice(0, 500));
     if (question.length < 3) throw httpError(400, 'no_question');
     const lang = LANGS[req.body?.lang] ? req.body.lang : 'en';
-    const session = req.body?.qaToken ? qaSessions.get(String(req.body.qaToken)) : null;
     const contractText = redact(String(req.body?.contractText || '').slice(0, TEXT_LIMIT));
-    let parts;
-    if (session) parts = [...session.parts];
-    else if (contractText.length >= 40) parts = [{ text: `Contract text:\n\n${contractText}` }];
-    else throw httpError(410, 'qa_expired');
-    parts.push({ text: `Question: ${question}` });
+    if (contractText.length < 40) throw httpError(410, 'qa_expired');
+    const parts = [{ text: `Contract text:\n\n${contractText}` }, { text: `Question: ${question}` }];
 
     const sys = `You answer questions about the contract provided, in ${LANGS[lang]}. Use only what the contract says, in 2-4 plain sentences. If the contract does not say, answer that clearly. Put the most relevant verbatim quote in "quote", or "" if none. Information, not legal advice.`;
     const answer = await callModel(sys, parts, QA_SCHEMA);
@@ -485,10 +464,7 @@ app.post('/api/ask', countUsage, aiRateLimit, async (req, res) => {
   }
 });
 
-app.post('/api/qa/forget', (req, res) => {
-  if (req.body?.qaToken) qaSessions.delete(String(req.body.qaToken));
-  res.json({ ok: true });
-});
+
 
 app.get('/api/health', (_req, res) => {
   res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) });

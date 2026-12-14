@@ -1,12 +1,11 @@
 import { useLabels } from '../lib/labels.js';
 import { redact } from '../../shared/privacy.js';
-import { Link } from '../lib/router.jsx';
 import { RuleChecks } from './Tools.jsx';
 import { TEXT_LIMIT } from '../../shared/evidence.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
 import { useRouter } from '../lib/router.jsx';
-import { analyzeContract, warmUp, forgetQa, STATIC, MAX_UPLOAD_BYTES } from '../lib/api.js';
+import { analyzeContract, warmUp, STATIC, MAX_UPLOAD_BYTES } from '../lib/api.js';
 import { loadHistory, saveToHistory, removeFromHistory, clearHistory } from '../lib/history.js';
 import { scrollTop } from '../lib/motion.js';
 import { SAMPLES, SAMPLE_ORDER, sampleAnalysis } from '../samples.js';
@@ -129,7 +128,8 @@ function Input({ onResult, onSample, history, setHistory }) {
           {tab === 'text' ? <>
             <p className="small muted">{l('mask')}</p>
             {text && !tooLong && <details className="masked"><summary>{l('preview')}</summary><pre>{redact(text.trim())}</pre></details>}
-            {jurisdiction === 'KZ' && !tooLong && <RuleChecks text={text} />}
+            <p className="small muted">{l('', 'По вставленному тексту можно задать вопросы после проверки.', 'Paste text to ask follow-up questions after the check.', 'Тексеруден кейін сұрақ қою үшін мәтінді енгізіңіз.')}</p>
+            {jurisdiction === 'KZ' && !tooLong && text.trim() && <RuleChecks text={text} showEmpty />}
           </> : <p className="small muted">{l('fileWarn')}</p>}
           {tab === 'file' && files.length > 0 && (
             <ul className="files">
@@ -177,7 +177,6 @@ function Input({ onResult, onSample, history, setHistory }) {
       </div>
 
       <aside className="scan-side">
-        <Link className="card panel tile" to="/compare">{l('compare')} ↗</Link>
         <div className="card side-card">
           <p className="side-h">{t('scan.samples')}</p>
           <div className="side-samples">
@@ -228,7 +227,6 @@ export default function Scan() {
 
   useEffect(() => { warmUp(); }, []);
   useEffect(() => { scrollTop(); }, [state.loading, state.analysis, sampleId]);
-  useEffect(() => () => forgetQa(state.analysis?.qaToken), [state.analysis]);
 
   const sample = sampleId && SAMPLES[sampleId] ? sampleAnalysis(sampleId, lang) : null;
   const analysis = sample || state.analysis;

@@ -1,0 +1,23 @@
+# Inkscope pilot protocol
+
+## Independent accuracy review
+
+1. Collect 30 de-identified contracts with permission, ideally 10 each for employment, housing and microloans. Include contracts with no issues and a range of languages. Keep them private and exclude every built-in demo document. Follow the applicable AI provider's data terms before sending any document.
+2. Freeze the commit, model, jurisdiction, corpus version and input mode. Ask a Kazakhstan lawyer to label in-scope risks by clause and type before seeing the app output. Record article applicability, material exceptions and severity. Keep a separate list of relevant risks outside the curated corpus so the coverage gap is visible.
+3. Run each document once under the recorded settings. Record failures and latency, including retries. Have a reviewer map each warning to a clause and risk type. A true positive needs the right clause and risk, and any asserted legal citation must apply. Unconfirmed warnings get distinct IDs and count as false positives. A failed scan has an empty reported list.
+4. Copy the shape in `example.json` into a private file. Use consistent IDs per clause and risk. Include clean contracts with empty lists. Record critical risks in `critical`.
+5. Run `node scripts/score-pilot.mjs path/to/reviewed-contracts.json`. Report pooled precision, recall, F1, critical misses and scan failures. Repeat by document type and language where the sample supports it. Record raw counts with every rate. A null metric has no denominator. The example is synthetic and only checks the scoring calculation.
+
+## Student study
+
+Recruit 20 students. Use two fictional contracts with comparable difficulty, A and B. Randomly allocate five people to each sequence. A with tool then B without, B without then A with, B with then A without, and A without then B with. Use the same time limit and questions. Ask participants to identify the cost, calculate what they would pay or receive, and cite the relevant clause. Grade using a preset answer key. Track accuracy and median completion time by condition, and report how many participants improved, stayed the same or did worse. Use anonymous IDs and report incomplete attempts.
+
+Use `student-pilot.csv` for the records. Store filled results privately.
+
+## Legal source review
+
+Run `node scripts/law-review-list.mjs` for the list of covered references and official sources. Before a release that changes legal rules and before the March demo, assign a reviewer to check the article text, effective date and exceptions in Adilet. Record each article ID, review date, verdict and reviewer in a private or public review log as appropriate. Update the reference, its localized summaries, linked rules and tests together. Only advance the global review date after checking the full set. A source being reachable does not establish that a rule still applies.
+
+## University pilot economics
+
+Request a one-session trial with a financial literacy instructor. Record the measured cost per completed report with retries, instructor setup time and what the partner would pay for a semester. Keep the proposed 490 ₸ one-off check as a separate pricing hypothesis.

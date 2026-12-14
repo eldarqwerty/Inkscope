@@ -75,7 +75,6 @@ const STR = {
 
     'priv.kicker': 'Privacy',
     'priv.h2': "Where does your contract go?",
-    'priv.1': "Our server keeps the content in memory for up to 20 minutes for questions.",
     'priv.2': "Google Gemini processes the document. Remove personal details first.",
     'priv.3': 'Your history stays in this browser. Clear it any time.',
     'priv.4': 'No sign-up required, no ads, no tracking cookies.',
@@ -290,7 +289,6 @@ const STR = {
 
     'priv.kicker': 'Приватность',
     'priv.h2': "Кто увидит договор?",
-    'priv.1': "Для вопросов сервер держит содержимое в памяти до 20 минут.",
     'priv.2': "Документ обрабатывает Google Gemini. Заранее убери личные данные.",
     'priv.3': 'История остаётся в этом браузере. Удалить можно в любой момент.',
     'priv.4': 'Без обязательной регистрации, рекламы и отслеживающих cookie.',
@@ -505,7 +503,6 @@ const STR = {
 
     'priv.kicker': 'Құпиялылық',
     'priv.h2': "Шартты кім көреді?",
-    'priv.1': "Сұрақтарға жауап беру үшін сервер мазмұнды жадта 20 минутқа дейін ұстайды.",
     'priv.2': "Құжатты Google Gemini өңдейді. Алдымен жеке деректерді өшіріңіз.",
     'priv.3': 'Тарих осы браузерде қалады. Кез келген уақытта өшіруге болады.',
     'priv.4': 'Міндетті тіркеусіз, жарнамасыз, бақылайтын cookie-сіз.',
