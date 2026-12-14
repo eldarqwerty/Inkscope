@@ -1,6 +1,6 @@
 # Who might pay for Inkscope?
 
-These are test offers in KZT. The beta is free. There are no validated conversion or retention figures yet.
+Manual template creation and export are free. The proposed 490 ₸ one-time purchase covers either one AI review or one AI-assisted lease form fill. These are test offers in KZT. The beta is free. There are no validated conversion or retention figures yet.
 
 | Buyer | Decision and alternative | Validation |
 | --- | --- | --- |

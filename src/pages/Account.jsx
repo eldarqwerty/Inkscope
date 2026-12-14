@@ -1,5 +1,5 @@
 import { prices } from '../../shared/plans.js';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { useLabels } from '../lib/labels.js';
@@ -47,6 +47,8 @@ export function Pricing() {
   const l = useLabels();
   const { lang, t } = useI18n();
   const { profile, set, notify, message } = useAccount();
+  const dialog = useRef(null);
+  const [selected, select] = useState(null);
   const [teams, setTeams] = useState(false);
   const [volume, setVolume] = useState(1);
   const copy = (en, ru) => lang === 'ru' ? ru : en;
@@ -57,7 +59,6 @@ export function Pricing() {
       id: 'business', title: 'Business', price: money(prices.business), unit: l('month'),
       buyer: copy('For rental agencies reviewing leases across a portfolio.', 'Агентствам, которые регулярно проверяют договоры найма.'),
       features: [`300 ${checks}`, copy('100 AI form fills', '100 заполнений с ИИ'), copy('500 follow-up questions', '500 вопросов по договорам')],
-      link: '/compare', action: l('compare'),
     },
     {
       id: 'campus', title: copy('University pilot', 'Пилот для вузов'), price: copy('By agreement', 'По запросу'), unit: copy('per cohort', 'за группу'),
@@ -68,21 +69,19 @@ export function Pricing() {
   ] : [
     {
       id: 'free', title: copy('Free beta', 'Бесплатная бета'), price: money(0), unit: copy('today', 'сейчас'),
-      buyer: copy('Explore a sample or check your own contract.', 'Попробуй на примере или проверь свой договор.'),
-      features: [copy('No account required', 'Без регистрации'), copy('English and Russian reports', 'Отчёты на английском и русском'), copy('Rate limits apply', 'Частота запросов ограничена')],
-      link: '/scan', action: t('nav.cta'),
+      buyer: copy('Need one contract? Fill out a template and download it for free.', 'Нужен один договор? Заполни шаблон и скачай его бесплатно.'),
+      features: [copy('Six editable templates', 'Шесть шаблонов для редактирования'), copy('Word, PDF and TXT export', 'Скачивание в Word, PDF и TXT'), copy('No subscription required', 'Без подписки')],
+      link: '/templates', action: copy('Create for free', 'Создать бесплатно'),
     },
     {
-      id: 'single', title: copy('Single check', 'Разовая проверка'), price: money(prices.single), unit: copy('per contract', 'за договор'),
-      buyer: copy('For a new lease, a first job or a microloan.', 'Для аренды квартиры, первой работы или микрокредита.'),
-      features: [copy('One risk report', 'Один отчёт о рисках'), copy('Relevant clauses and legal references', 'Пункты договора и ссылки на закон'), copy('No renewal', 'Без автопродления')],
-      link: '/scan?sample=loan', action: copy('View a report', 'Посмотреть отчёт'),
+      id: 'single', title: copy('One-time AI', 'Разово с ИИ'), price: money(prices.single), unit: copy('per use', 'за раз'),
+      buyer: copy('Choose one AI service for a single contract.', 'Выбери одну услугу для одного договора.'),
+      features: [copy('One contract review', 'Одна проверка договора'), copy('Or one AI-assisted lease draft', 'Или одно заполнение договора найма с ИИ'), copy('No renewal', 'Без автопродления')],
     },
     {
       id: 'pro', title: 'Pro', price: money(prices.pro), unit: l('month'),
       buyer: copy('For independent rental agents handling several leases each week.', 'Частным риелторам, которые проверяют несколько договоров в неделю.'),
       features: [`50 ${checks}`, copy('20 AI form fills', '20 заполнений с ИИ'), copy('100 follow-up questions', '100 вопросов по договорам')],
-      link: '/create', action: copy('Try the lease builder', 'Создать договор найма'),
     },
   ];
   const singleCost = volume * prices.single;
@@ -111,12 +110,33 @@ export function Pricing() {
         <p>{card.buyer}</p>
         <div><strong className="price">{card.price}</strong> <span className="small">{card.unit}</span></div>
         <ul>{card.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
-        <div className="offer-actions"><Link className="btn btn-marker" to={card.link}>{card.action} →</Link>{interest(card.id)}</div>
+        <div className="offer-actions">
+          {card.link ? <Link className="btn btn-marker" to={card.link}>{card.action} →</Link> :
+            <button type="button" className="btn btn-marker" aria-haspopup="dialog"
+              onClick={() => { select(card); dialog.current.showModal(); }}>
+              {copy('Buy', 'Купить')} · {card.price}
+            </button>}
+          {interest(card.id)}
+        </div>
       </section>)}
     </div>
     {message && <p role="alert">{l(message)}</p>}
+    <dialog className="plan-preview" ref={dialog} aria-labelledby="plan-heading">
+      <div className="panel">
+        <div className="pair">
+          <h2 className="h3" id="plan-heading">{selected?.title}</h2>
+          <button type="button" className="iconbtn" aria-label={l('close')} onClick={() => dialog.current.close()}>×</button>
+        </div>
+        <div className="pair"><span>{copy('Proposed price after beta', 'Планируемая цена после беты')}</span>
+          <strong>{selected?.price} {selected?.unit}</strong></div>
+        <div className="pair"><strong>{copy('Due today', 'К оплате сейчас')}</strong><strong className="price">{money(0)}</strong></div>
+        <p>{copy('Payments are disabled during beta. Try either service for free without starting a subscription.', 'В бете оплата отключена. Обе услуги доступны бесплатно без оформления подписки.')}</p>
+        <Link className="btn btn-marker" to="/create">{copy('Draft a lease with AI', 'Создать договор найма с ИИ')} →</Link>
+        <Link className="btn btn-ink" to="/scan">{t('nav.cta')} →</Link>
+      </div>
+    </dialog>
     <section className="card panel estimate">
-      <label htmlFor="volume">{copy('Contracts per month', 'Договоров в месяц')}
+      <label htmlFor="volume">{copy('AI reviews per month', 'Проверок с ИИ в месяц')}
         <input id="volume" type="number" min="1" max="300" value={volume} onChange={e => setVolume(e.target.value === '' ? '' : Math.min(300, Math.max(1, Math.round(Number(e.target.value)))))} />
       </label>
       <div aria-live="polite">{volume !== '' && <>

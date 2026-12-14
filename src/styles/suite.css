@@ -86,3 +86,16 @@ body:has(.quick[open]) { overflow:hidden; }
   .estimate { grid-template-columns:1fr; gap:14px; }
   .offer { grid-template-rows:auto; }
 }
+
+.plan-preview {
+  margin:auto;
+  width:min(480px, calc(100% - 28px));
+  padding:0;
+  border:0;
+  border-radius:24px;
+  color:var(--ink);
+  background:var(--paper);
+}
+.plan-preview::backdrop { background:rgba(12,15,20,.55); }
+.plan-preview .pair + .pair { padding-top:14px; border-top:1px solid var(--rule); }
+.plan-preview .btn { white-space:normal; text-align:center; }
