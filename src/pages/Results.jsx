@@ -202,7 +202,7 @@ function Ask({ a, attachments }) {
   return (
     <section className="block ask">
       <h2 className="h3 block-h">{t('res.ask')}</h2>
-      {attachments?.length > 0 && <p className="small muted">{labels('', 'С каждым вопросом файлы повторно отправляются в Gemini. Они доступны только в этом открытом отчёте.', 'Each question resends the files to Gemini. Attachments are available only in this open report.')}</p>}
+      {attachments?.length > 0 && <p className="small muted">{labels('', 'С каждым вопросом файлы повторно отправляются в Gemini. Они доступны только в этом открытом отчёте.', 'Each question resends the files to Gemini. Attachments are available only in this open report.', 'Әр сұрақпен бірге файлдар Gemini сервисіне қайта жіберіледі. Олар тек осы ашық есепте қолжетімді.')}</p>}
       <div className="ask-chips">
         {[1, 2, 3].map(i => (
           <button key={i} type="button" className="chip" onClick={() => send(t(`res.ask.q${i}`))} disabled={busy}>{t(`res.ask.q${i}`)}</button>

@@ -51,37 +51,37 @@ export function Pricing() {
   const [selected, select] = useState(null);
   const [teams, setTeams] = useState(false);
   const [volume, setVolume] = useState(1);
-  const copy = (en, ru) => lang === 'ru' ? ru : en;
+  const copy = (en, ru, kk) => ({ en, ru, kk })[lang];
   const money = n => n.toLocaleString('ru-RU') + ' ₸';
-  const checks = copy('checks', 'проверок');
+  const checks = copy('checks', 'проверок', 'тексеру');
   const cards = teams ? [
     {
       id: 'business', title: 'Business', price: money(prices.business), unit: l('month'),
-      buyer: copy('For rental agencies reviewing leases across a portfolio.', 'Агентствам, которые регулярно проверяют договоры найма.'),
-      features: [`300 ${checks}`, copy('100 AI form fills', '100 заполнений с ИИ'), copy('500 follow-up questions', '500 вопросов по договорам')],
+      buyer: copy('For rental agencies reviewing leases across a portfolio.', 'Агентствам, которые регулярно проверяют договоры найма.', 'Бірнеше пәтердің жалдау шарттарын тексеретін агенттіктерге.'),
+      features: [`300 ${checks}`, copy('100 AI form fills', '100 заполнений с ИИ', 'ЖИ көмегімен 100 рет толтыру'), copy('500 follow-up questions', '500 вопросов по договорам', 'Шарттар бойынша 500 сұрақ')],
     },
     {
-      id: 'campus', title: copy('University pilot', 'Пилот для вузов'), price: copy('By agreement', 'По запросу'), unit: copy('per cohort', 'за группу'),
-      buyer: copy('For career centres teaching students to review their first job offer.', 'Карьерным центрам, которые учат студентов проверять первый трудовой договор.'),
-      features: [copy('One workshop for 20 students', 'Занятие для 20 студентов'), copy('Two fictional contracts per student', 'Два учебных договора на студента'), copy('Compare accuracy and time with and without the tool', 'Сравнение точности и времени с сервисом и без него')],
-      link: '/scan?sample=job', action: copy('Try the exercise', 'Открыть задание'),
+      id: 'campus', title: copy('University pilot', 'Пилот для вузов', 'ЖОО-ға арналған пилот'), price: copy('By agreement', 'По запросу', 'Келісім бойынша'), unit: copy('per cohort', 'за группу', 'бір топқа'),
+      buyer: copy('For career centres teaching students to review their first job offer.', 'Карьерным центрам, которые учат студентов проверять первый трудовой договор.', 'Студенттерге алғашқы еңбек шартын тексеруді үйрететін мансап орталықтарына.'),
+      features: [copy('One workshop for 20 students', 'Занятие для 20 студентов', '20 студентке арналған сабақ'), copy('Two fictional contracts per student', 'Два учебных договора на студента', 'Әр студентке екі оқу шарты'), copy('Compare accuracy and time with and without the tool', 'Сравнение точности и времени с сервисом и без него', 'Сервиспен және өз бетінше тексеру дәлдігі мен уақытын салыстыру')],
+      link: '/scan?sample=job', action: copy('Try the exercise', 'Открыть задание', 'Тапсырманы ашу'),
     },
   ] : [
     {
-      id: 'free', title: copy('Free beta', 'Бесплатная бета'), price: money(0), unit: copy('today', 'сейчас'),
-      buyer: copy('Need one contract? Fill out a template and download it for free.', 'Нужен один договор? Заполни шаблон и скачай его бесплатно.'),
-      features: [copy('Six editable templates', 'Шесть шаблонов для редактирования'), copy('Word, PDF and TXT export', 'Скачивание в Word, PDF и TXT'), copy('No subscription required', 'Без подписки')],
-      link: '/templates', action: copy('Create for free', 'Создать бесплатно'),
+      id: 'free', title: copy('Free beta', 'Бесплатная бета', 'Тегін бета'), price: money(0), unit: copy('today', 'сейчас', 'қазір'),
+      buyer: copy('Need one contract? Fill out a template and download it for free.', 'Нужен один договор? Заполни шаблон и скачай его бесплатно.', 'Бір шарт керек пе? Үлгіні толтырып, тегін жүктеп алыңыз.'),
+      features: [copy('Six editable templates', 'Шесть шаблонов для редактирования', 'Өңдеуге болатын алты үлгі'), copy('Word, PDF and TXT export', 'Скачивание в Word, PDF и TXT', 'Word, PDF және TXT форматтары'), copy('No subscription required', 'Без подписки', 'Жазылым қажет емес')],
+      link: '/templates', action: copy('Create for free', 'Создать бесплатно', 'Тегін жасау'),
     },
     {
-      id: 'single', title: copy('One-time AI', 'Разово с ИИ'), price: money(prices.single), unit: copy('per use', 'за раз'),
-      buyer: copy('Choose one AI service for a single contract.', 'Выбери одну услугу для одного договора.'),
-      features: [copy('One contract review', 'Одна проверка договора'), copy('Or one AI-assisted lease draft', 'Или одно заполнение договора найма с ИИ'), copy('No renewal', 'Без автопродления')],
+      id: 'single', title: copy('One-time AI', 'Разово с ИИ', 'ЖИ-ді бір рет қолдану'), price: money(prices.single), unit: copy('per use', 'за раз', 'бір ретке'),
+      buyer: copy('Choose one AI service for a single contract.', 'Выбери одну услугу для одного договора.', 'Бір шарт үшін бір қызметті таңдаңыз.'),
+      features: [copy('One contract review', 'Одна проверка договора', 'Бір шартты тексеру'), copy('Or one AI-assisted lease draft', 'Или одно заполнение договора найма с ИИ', 'Немесе ЖИ арқылы бір жалдау шартын толтыру'), copy('No renewal', 'Без автопродления', 'Автоматты ұзартусыз')],
     },
     {
       id: 'pro', title: 'Pro', price: money(prices.pro), unit: l('month'),
-      buyer: copy('For independent rental agents handling several leases each week.', 'Частным риелторам, которые проверяют несколько договоров в неделю.'),
-      features: [`50 ${checks}`, copy('20 AI form fills', '20 заполнений с ИИ'), copy('100 follow-up questions', '100 вопросов по договорам')],
+      buyer: copy('For independent rental agents handling several leases each week.', 'Частным риелторам, которые проверяют несколько договоров в неделю.', 'Апта сайын бірнеше жалдау шартын тексеретін жеке риелторларға.'),
+      features: [`50 ${checks}`, copy('20 AI form fills', '20 заполнений с ИИ', 'ЖИ көмегімен 20 рет толтыру'), copy('100 follow-up questions', '100 вопросов по договорам', 'Шарттар бойынша 100 сұрақ')],
     },
   ];
   const singleCost = volume * prices.single;
@@ -101,7 +101,7 @@ export function Pricing() {
     <header className="page-head"><h1 className="h1">{l('pricing')}</h1><p className="lead">{l('beta')}</p></header>
     {profile?.role === 'founder' && <FounderBadge />}
     <div className="seg audience" role="group" aria-label={l('pricing')}>
-      {[copy('Individuals', 'Для себя'), copy('Organizations', 'Организациям')].map((title, i) =>
+      {[copy('Individuals', 'Для себя', 'Жеке тұлғаларға'), copy('Organizations', 'Организациям', 'Ұйымдарға')].map((title, i) =>
         <button type="button" key={title} aria-pressed={teams === Boolean(i)} className={teams === Boolean(i) ? 'is-on' : ''} onClick={() => setTeams(Boolean(i))}>{title}</button>)}
     </div>
     <div className={teams ? 'duo offers' : 'plans offers'}>
@@ -114,7 +114,7 @@ export function Pricing() {
           {card.link ? <Link className="btn btn-marker" to={card.link}>{card.action} →</Link> :
             <button type="button" className="btn btn-marker" aria-haspopup="dialog"
               onClick={() => { select(card); dialog.current.showModal(); }}>
-              {copy('Buy', 'Купить')} · {card.price}
+              {copy('Buy', 'Купить', 'Сатып алу')} · {card.price}
             </button>}
           {interest(card.id)}
         </div>
@@ -127,23 +127,23 @@ export function Pricing() {
           <h2 className="h3" id="plan-heading">{selected?.title}</h2>
           <button type="button" className="iconbtn" aria-label={l('close')} onClick={() => dialog.current.close()}>×</button>
         </div>
-        <div className="pair"><span>{copy('Proposed price after beta', 'Планируемая цена после беты')}</span>
+        <div className="pair"><span>{copy('Proposed price after beta', 'Планируемая цена после беты', 'Бетадан кейінгі болжамды баға')}</span>
           <strong>{selected?.price} {selected?.unit}</strong></div>
-        <div className="pair"><strong>{copy('Due today', 'К оплате сейчас')}</strong><strong className="price">{money(0)}</strong></div>
-        <p>{copy('Payments are disabled during beta. Try either service for free without starting a subscription.', 'В бете оплата отключена. Обе услуги доступны бесплатно без оформления подписки.')}</p>
-        <Link className="btn btn-marker" to="/create">{copy('Draft a lease with AI', 'Создать договор найма с ИИ')} →</Link>
+        <div className="pair"><strong>{copy('Due today', 'К оплате сейчас', 'Қазір төленетін сома')}</strong><strong className="price">{money(0)}</strong></div>
+        <p>{copy('Payments are disabled during beta. Try either service for free without starting a subscription.', 'В бете оплата отключена. Обе услуги доступны бесплатно без оформления подписки.', 'Бета кезінде төлем өшірілген. Екі қызметті де жазылымсыз тегін қолданып көріңіз.')}</p>
+        <Link className="btn btn-marker" to="/create">{copy('Draft a lease with AI', 'Создать договор найма с ИИ', 'ЖИ арқылы жалдау шартын жасау')} →</Link>
         <Link className="btn btn-ink" to="/scan">{t('nav.cta')} →</Link>
       </div>
     </dialog>
     <section className="card panel estimate">
-      <label htmlFor="volume">{copy('AI reviews per month', 'Проверок с ИИ в месяц')}
+      <label htmlFor="volume">{copy('AI reviews per month', 'Проверок с ИИ в месяц', 'Айына ЖИ арқылы тексеру саны')}
         <input id="volume" type="number" min="1" max="300" value={volume} onChange={e => setVolume(e.target.value === '' ? '' : Math.min(300, Math.max(1, Math.round(Number(e.target.value)))))} />
       </label>
       <div aria-live="polite">{volume !== '' && <>
-        <strong>{copy('Single checks', 'По одному')} · {money(singleCost)} &nbsp; / &nbsp; {monthly === 'pro' ? 'Pro' : 'Business'} · {money(prices[monthly])}</strong>
-        <p>{savings > 0 ? copy('Monthly plan saves ', 'Экономия с подпиской — ') : copy('Single checks save ', 'Экономия без подписки — ')}{money(Math.abs(savings))}</p>
+        <strong>{copy('Single checks', 'По одному', 'Жеке тексерулер')} · {money(singleCost)} &nbsp; / &nbsp; {monthly === 'pro' ? 'Pro' : 'Business'} · {money(prices[monthly])}</strong>
+        <p>{savings > 0 ? copy('Monthly plan saves ', 'Экономия с подпиской — ', 'Жазылыммен үнемдеу — ') : copy('Single checks save ', 'Экономия без подписки — ', 'Жазылымсыз үнемдеу — ')}{money(Math.abs(savings))}</p>
       </>}</div>
-      <p className="small muted">{copy('Estimate for 1–300 checks after beta. Pro covers up to 50 checks. Business covers up to 300.', 'Расчёт на 1–300 проверок после беты. Pro включает до 50 проверок, Business — до 300.')}</p>
+      <p className="small muted">{copy('Estimate for 1–300 checks after beta. Pro covers up to 50 checks. Business covers up to 300.', 'Расчёт на 1–300 проверок после беты. Pro включает до 50 проверок, Business — до 300.', 'Бетадан кейінгі 1–300 тексеру есебі. Pro айына 50, Business 300 тексеруге дейін қамтиды.')}</p>
     </section>
   </div></main>;
 }

@@ -270,7 +270,7 @@ utilities: included or separate. pets: yes or no. Never invent terms or dates.`,
 });
 
 // ---------- Analysis ----------
-const LANGS = { en: 'English', ru: 'Russian' };
+const LANGS = { en: 'English', ru: 'Russian', kk: 'Kazakh (Cyrillic script)' };
 const LAW_IDS = Object.keys(LAW_REFS);
 
 const ANALYSIS_SCHEMA = {
@@ -412,7 +412,7 @@ function fileParts(files) {
 app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), async (req, res) => {
   const files = req.files || [];
   try {
-    const lang = req.body?.lang === 'ru' ? 'ru' : 'en';
+    const lang = Object.hasOwn(LANGS, req.body?.lang) ? req.body.lang : 'en';
     const jurisdiction = req.body?.jurisdiction === 'OTHER' ? 'OTHER' : 'KZ';
     const original = String(req.body?.text || '').replace(/\r\n?/g, '\n').trim();
     const text = redact(original);
@@ -454,7 +454,7 @@ app.post('/api/ask', countUsage, aiRateLimit, upload.array('files', 8), async (r
   try {
     const question = redact(String(req.body?.question || '').trim().slice(0, 500));
     if (question.length < 3) throw httpError(400, 'no_question');
-    const lang = req.body?.lang === 'ru' ? 'ru' : 'en';
+    const lang = Object.hasOwn(LANGS, req.body?.lang) ? req.body.lang : 'en';
     const contractText = redact(String(req.body?.contractText || '').slice(0, TEXT_LIMIT));
     const parts = fileParts(req.files || []);
     if (!parts.length) {
