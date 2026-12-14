@@ -1,0 +1,53 @@
+import { useI18n } from '../i18n.jsx';
+
+const labels = {
+  pricing:['Тарифы','Pricing','Тарифтер'],
+  account:['Кабинет','Account','Жеке кабинет'],
+  tools:['Инструменты','Tools','Құралдар'],
+  compare:['Сравнить договоры','Compare versions','Шарттарды салыстыру'],
+  costs:['Расчёт расходов','Cost calculator','Шығын есебі'],
+  templates:['Шаблоны','Templates','Үлгілер'],
+  terms:['Условия использования','Terms of use','Пайдалану шарттары'],
+  menu:['Меню','Menu','Мәзір'],
+  free:['Бесплатная бета','Free beta','Тегін бета'],
+  scans:['Проверки','Checks','Тексерулер'],
+  drafts:['Заполнения с ИИ','AI form fills','ЖИ арқылы толтыру'],
+  questions:['Вопросы','Questions','Сұрақтар'],
+  edit:['Открыть','Open','Ашу'],
+  save:['Сохранить на устройстве','Save on device','Құрылғыда сақтау'],
+  saved:['Сохранено','Saved','Сақталды'],
+  remove:['Удалить','Delete','Жою'],
+  close:['Закрыть','Close','Жабу'],
+  error:['Не удалось выполнить действие. Попробуй позже.','Could not complete the action. Try again later.','Әрекет орындалмады. Кейінірек қайталаңыз.'],
+  local:['Только в этом браузере','In this browser only','Тек осы браузерде'],
+  files:['Сохранённые документы','Saved documents','Сақталған құжаттар'],
+  beta:['Во время беты все доступные функции бесплатны. Цены и месячные лимиты ниже предварительные. Оплата не подключена.','All available features are free during beta. Prices and monthly allowances are tentative. Payments are disabled.','Бета кезінде барлық қолжетімді функциялар тегін. Бағалар мен айлық шектер алдын ала көрсетілген. Төлем қосылмаған.'],
+  single:['Разовая проверка','One check','Бір тексеру'],
+  month:['в месяц','per month','айына'],
+  later:['Планируется','Planned','Жоспарда'],
+  current:['Доступно сейчас','Available now','Қазір қолжетімді'],
+  mask:['В тексте автоматически скрываем распознанные ИИН, телефоны, email, номера карт и счетов KZ. Проверь текст и удали имена и адреса вручную.','We mask detected IINs, phone numbers, emails, card numbers and KZ accounts in text. Review it and remove names and addresses manually.','Мәтінде табылған ЖСН, телефон, email, карта және KZ шот нөмірлері жасырылады. Аты-жөн мен мекенжайды қолмен өшіріңіз.'],
+  fileWarn:['На фото и в PDF данные не скрываются. Закрой их до загрузки.','Photos and PDFs are not masked. Cover personal data before upload.','Фото және PDF деректері жасырылмайды. Жүктеу алдында жабыңыз.'],
+  preview:['Что получит ИИ','Preview what AI receives','ЖИ алатын мәтін'],
+  guest:['Гостевой режим','Guest mode','Қонақ режимі'],
+  guestInfo:['Проверяй и создавай договоры без регистрации. Вход через Google и email пока не подключён.','Check and create contracts without registration. Google and email sign-in are not connected yet.','Тіркелусіз шарттарды тексеріп, жасаңыз. Google мен email арқылы кіру әзірше қосылмаған.'],
+  email:['Получить ссылку на почту','Email me a link','Сілтемені поштаға жіберу'],
+  sent:['Проверь почту. Открой ссылку в этом же браузере.','Check your email. Open the link in this browser.','Поштаны тексеріңіз. Сілтемені осы браузерде ашыңыз.'],
+  google:['Войти через Google','Continue with Google','Google арқылы кіру'],
+  logout:['Выйти','Sign out','Шығу'],
+  deleteAccount:['Удалить аккаунт','Delete account','Аккаунтты жою'],
+  clear:['Очистить данные браузера','Clear local data','Жергілікті деректерді тазалау'],
+  confirm:['Удалить историю, документы и счётчики на этом устройстве?','Delete history, drafts and usage on this device?','Осы құрылғыдағы тарих, құжаттар мен есептерді жою керек пе?'],
+  confirmDelete:['Безвозвратно удалить аккаунт, статистику и сохранённые данные этого браузера?','Permanently delete your account, statistics and local data in this browser?','Аккаунт, статистика және осы браузердегі деректер біржола жойылсын ба?'],
+  stats:['За текущий месяц','This month','Осы айда'],
+  empty:['Пока ничего не сохранено.','Nothing saved yet.','Әзірге ештеңе сақталмаған.'],
+  storeNote:['До 12 документов и 20 проверок. Любой с доступом к профилю браузера сможет их прочитать. Данные не синхронизируются и остаются после выхода.','Up to 12 drafts and 20 checks. Anyone using this browser profile can read them. They stay here after sign-out and do not sync.','12 құжат пен 20 тексеруге дейін. Браузер профилін пайдаланатын кез келген адам оқи алады. Деректер шыққаннан кейін қалады, синхрондалмайды.'],
+  interest:['Мне интересен тариф','Register interest','Тариф қызықтырады'],
+  cancelInterest:['Отменить интерес','Remove interest','Өтінімді қайтару'],
+  draft:['Черновик для обсуждения. Заполни пропуски и проверь условия с юристом до подписания. Документ на русском языке.','Russian draft for discussion. Fill in the gaps and have a lawyer review it before signing.','Талқылауға арналған орыс тіліндегі жоба. Бос жерлерді толтырып, қол қоюдан бұрын заңгерге тексертіңіз.'],
+};
+export function useLabels() {
+  const { lang } = useI18n();
+  const index = {ru:0,en:1,kk:2}[lang];
+  return (key,...variants) => (labels[key] || variants)[index];
+}

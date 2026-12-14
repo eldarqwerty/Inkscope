@@ -1,8 +1,10 @@
+import { authHeaders, localUsage, base as API } from './profile.js';
+import { redact } from '../../shared/privacy.js';
 import { shrinkImage } from './shrink.js';
 
 // API base can point to a separately hosted backend (e.g. frontend on a static host
 // that never sleeps, API on Render). Empty = same origin.
-const API = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '');
+
 export const STATIC = import.meta.env.VITE_STATIC === '1';
 // Total upload budget per check. Vercel's free plan rejects requests over ~4.5 MB.
 export const MAX_UPLOAD_BYTES = Number(import.meta.env.VITE_MAX_UPLOAD_MB || 20) * 1024 * 1024;
@@ -53,12 +55,14 @@ export async function analyzeContract({ files, text, lang, jurisdiction, signal 
   fd.append('jurisdiction', jurisdiction);
   let res;
   try {
-    res = await fetch(`${API}/api/analyze`, { method: 'POST', body: fd, signal });
+    res = await fetch(`${API}/api/analyze`, { method: 'POST', headers: await authHeaders(), body: fd, signal });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     throw netError();
   }
-  return parse(res);
+  const result = await parse(res);
+  localUsage('scans');
+  return result;
 }
 
 export async function askContract({ question, lang, qaToken, contractText }) {
@@ -67,13 +71,15 @@ export async function askContract({ question, lang, qaToken, contractText }) {
   try {
     res = await fetch(`${API}/api/ask`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, lang, qaToken, contractText }),
+      headers: { 'Content-Type': 'application/json', ...await authHeaders() },
+      body: JSON.stringify({ question: redact(question), lang, qaToken, contractText: redact(contractText || '') }),
     });
   } catch {
     throw netError();
   }
-  return parse(res);
+  const result = await parse(res);
+  localUsage('questions');
+  return result;
 }
 
 export function forgetQa(qaToken) {
@@ -92,9 +98,11 @@ export function warmUp() {
 
 export async function extractLease(description, signal) {
   if (STATIC) throw staticError();
-  return parse(await fetch(`${API}/api/lease`, {
+  const result = await parse(await fetch(`${API}/api/lease`, {
     method: 'POST', signal,
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ description }),
+    headers: { 'Content-Type': 'application/json', ...await authHeaders() },
+    body: JSON.stringify({ description: redact(description) }),
   }));
+  if (Object.keys(result).length) localUsage('drafts');
+  return result;
 }

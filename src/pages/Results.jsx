@@ -1,3 +1,5 @@
+import { Costs, RuleChecks } from './Tools.jsx';
+import { useLabels } from '../lib/labels.js';
 import { matchQuotes } from '../../shared/evidence.js';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
@@ -226,6 +228,7 @@ function Ask({ a }) {
 export default function Results({ analysis: a, onBack }) {
   const { t, lang } = useI18n();
   const [copied, copy] = useCopy();
+  const labels = useLabels();
   const [selected, select] = useState(null);
   const docRef = useRef(null);
   const root = useRef(null);
@@ -286,6 +289,8 @@ export default function Results({ analysis: a, onBack }) {
 
       <Verdict a={a} />
       <Ledger a={a} />
+      <details className="cost-details"><summary>{labels('costs')} · ₸</summary><Costs /></details>
+      {a.jurisdiction === 'KZ' && a.sourceText && <RuleChecks text={a.sourceText} />}
 
       <div className={`res-body ${segs.length ? 'has-doc' : ''}`}>
         <div className="res-col">

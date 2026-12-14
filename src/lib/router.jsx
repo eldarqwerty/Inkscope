@@ -10,6 +10,7 @@ function fromHash(hash) {
   const h = splitLang('/' + (hash || '').replace(/^#\/?/, '')).rest.replace(/^\//, '');
   if (h === 'scan') return { path: '/scan', search: '' };
   if (h.startsWith('sample-')) return { path: '/scan', search: `?sample=${h.slice(7)}` };
+  if (['account','pricing','templates','compare','terms'].includes(h)) return { path:'/'+h, search:'' };
   if (h === 'create') return { path: '/create', search: '' };
   if (h === 'privacy') return { path: '/privacy', search: '' };
   return { path: '/', search: '' };
@@ -21,6 +22,7 @@ function hashRoute(to) {
     const sample = url.searchParams.get('sample');
     return sample ? `/sample-${sample}` : '/scan';
   }
+  if (['/account','/pricing','/templates','/compare','/terms'].includes(url.pathname)) return url.pathname;
   if (url.pathname === '/create') return '/create';
   if (url.pathname.startsWith('/privacy')) return '/privacy';
   return '';

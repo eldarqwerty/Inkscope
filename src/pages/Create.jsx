@@ -1,3 +1,6 @@
+import { Link } from '../lib/router.jsx';
+import { useLabels } from '../lib/labels.js';
+import { DocumentEditor } from '../components/DocumentEditor.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
 import { extractLease, STATIC } from '../lib/api.js';
@@ -57,15 +60,8 @@ const copy = {
 
 const demo = { rent: '230000', deposit: '0', start: '2027-02-01', end: '2027-12-31', day: '5', utilities: 'included', pets: 'yes' };
 
-function save(text) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/plain;charset=utf-8' }));
-  a.download = 'inkscope-lease.txt';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
-}
-
 export default function Create() {
+  const l = useLabels();
   const { lang } = useI18n();
   const c = copy[lang];
   const [description, describe] = useState('');
@@ -74,7 +70,6 @@ export default function Create() {
   const [status, setStatus] = useState('');
   const [active, setActive] = useState('');
   const [draft, edit] = useState(null);
-  const original = useRef('');
   const controller = useRef(null);
   useEffect(() => () => controller.current?.abort(), []);
   const busy = status === 'busy';
@@ -100,17 +95,17 @@ export default function Create() {
   function generate(e) {
     e.preventDefault();
     if (!leaseReady(terms)) return;
-    original.current = leaseDocument({ ...terms, ...personal });
-    edit(original.current);
+    edit(leaseDocument({ ...terms, ...personal }));
     window.scrollTo(0, 0);
   }
 
   return <main className="page creator">
     <div className="wrap">
       <header className="page-head">
-        <p className="kicker">Inkscope Pro · Beta</p>
+        <p className="kicker">Inkscope · {l('free')}</p>
         <h1 className="h1">{c.title}</h1>
         <p className="lead">{c.intro}</p>
+        <Link className="textlink" to="/templates">{l('templates')} ↗</Link>
       </header>
       {draft === null ? <form className="lease-grid" onSubmit={generate} autoComplete="off">
         <fieldset disabled={busy} className="lease-form card">
@@ -150,16 +145,7 @@ export default function Create() {
           <button type="submit" className="btn btn-ink btn-lg">{c.build} →</button>
         </fieldset>
         <LeasePreview values={{ ...terms, ...personal }} active={active} labels={c} />
-      </form> : <section className="lease-editor">
-        <div className="lease-row">
-          <button className="textbtn" onClick={() => { if (original.current === draft || window.confirm(c.warn)) edit(null); }}>← {c.edit}</button>
-          <button className="btn btn-ghost" disabled={!draft.trim()} onClick={() => save(draft)}>{c.save} ↓</button>
-          <button className="btn btn-ink" disabled={!draft.trim()} onClick={() => window.print()}>{c.print}</button>
-        </div>
-        <p className="small">{c.notice}</p>
-        <textarea lang="ru" aria-label={c.draft} value={draft} onChange={e => edit(e.target.value)} />
-        <div className="lease-print" lang="ru">{draft}</div>
-      </section>}
+      </form> : <DocumentEditor initial={draft} copy={c} onBack={() => edit(null)} />}
     </div>
   </main>;
 }

@@ -1,3 +1,7 @@
+import { useLabels } from '../lib/labels.js';
+import { redact } from '../../shared/privacy.js';
+import { Link } from '../lib/router.jsx';
+import { RuleChecks } from './Tools.jsx';
 import { TEXT_LIMIT } from '../../shared/evidence.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
@@ -19,6 +23,7 @@ function fmtSize(b) {
 
 function Input({ onResult, onSample, history, setHistory }) {
   const { t, lang } = useI18n();
+  const l = useLabels();
   const [tab, setTab] = useState('file');
   const [files, setFiles] = useState([]);
   const [text, setText] = useState('');
@@ -50,7 +55,7 @@ function Input({ onResult, onSample, history, setHistory }) {
   const submit = async () => {
     setError(''); setErrorDetail('');
     const useFiles = tab === 'file' ? files : [];
-    const useText = tab === 'text' ? text.trim() : '';
+    const useText = tab === 'text' ? redact(text.trim()) : '';
     if (!useFiles.length && useText.length < 40) { setError(t('err.no_input')); return; }
     if (tooLong) return;
     setBusy(true);
@@ -121,6 +126,11 @@ function Input({ onResult, onSample, history, setHistory }) {
             </div>
           )}
 
+          {tab === 'text' ? <>
+            <p className="small muted">{l('mask')}</p>
+            {text && !tooLong && <details className="masked"><summary>{l('preview')}</summary><pre>{redact(text.trim())}</pre></details>}
+            {jurisdiction === 'KZ' && !tooLong && <RuleChecks text={text} />}
+          </> : <p className="small muted">{l('fileWarn')}</p>}
           {tab === 'file' && files.length > 0 && (
             <ul className="files">
               {files.map((f, i) => (
@@ -167,6 +177,7 @@ function Input({ onResult, onSample, history, setHistory }) {
       </div>
 
       <aside className="scan-side">
+        <Link className="card panel tile" to="/compare">{l('compare')} ↗</Link>
         <div className="card side-card">
           <p className="side-h">{t('scan.samples')}</p>
           <div className="side-samples">

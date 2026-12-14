@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { redact } from '../shared/privacy.js';
+import { checkTerms, costTotal } from '../shared/rules.js';
+import { templates } from '../src/lib/templates.js';
+import { testPaymentForm } from '../server/freedomPay.js';
+import { diffWordsWithSpace } from 'diff';
+
+test('plain text masking preserves contract amounts, dates and percentages', () => {
+  const sample = '123456789012, 1234 5678 1234 5678, +7 (777) 123-45-67, a@b.kz, KZ12ABCD123456789012';
+  const rest = 'Аренда 230 000 ₸. С 01.02.2027 по 31.12.2027. Пеня 0,5%.';
+  assert.equal(redact(sample), Array(5).fill('[•••]').join(', '));
+  assert.equal(redact(rest), rest);
+  assert.equal(redact(redact(sample)),redact(sample));
+});
+
+test('rules flag a threshold rather than classifying a violation', () => {
+  assert.deepEqual(checkTerms('Испытательный срок 3 месяца. Рабочая неделя 40 часов. Ежегодный отпуск 24 календарных дня.'),[]);
+  assert.deepEqual(checkTerms('Испытательный срок 5 месяцев. Рабочая неделя 45 часов. Ежегодный отпуск 21 календарный день.').map(r=>r.id),['LC-68','LC-88','LC-36']);
+});
+
+test('cost scenario and word comparison', () => {
+  assert.deepEqual(costTotal(12500,100000,300000,.5,10),{penalty:15000,total:127500});
+  const diff = diffWordsWithSpace('Оклад 500','Оклад 700');
+  assert.equal(diff.find(p=>p.removed).value,'500');
+  assert.equal(diff.find(p=>p.added).value,'700');
+});
+
+test('template inputs are distinct and have no unpaired brackets', () => {
+  assert.equal(Object.keys(templates).length,5);
+  for(const row of Object.values(templates)) {
+    const text = row[3];
+    const keys = text.match(/\[[^\]]+\]/g);
+    assert.ok(keys.length >= 5);
+    assert.equal(new Set(keys).size,keys.length);
+    assert.doesNotMatch(text.replace(/\[[^\]]+\]/g,''),/[\[\]]/);
+  }
+});
+
+test('Freedom Pay preparation stays offline and uses test mode only', () => {
+  const args = { merchantId:'test', signingKey:'fixture', plan:'single' };
+  const { fields } = testPaymentForm(args);
+  assert.equal(fields.pg_testing_mode,'1');
+  assert.equal(fields.pg_amount,'490');
+  assert.equal(fields.pg_currency,'KZT');
+  assert.throws(()=>testPaymentForm({...args,plan:'free'}));
+});
+
+test('formatting alone does not create a changed KZT amount', async () => {
+  const { changedAmounts } = await import('../shared/rules.js');
+  assert.deepEqual(changedAmounts('100 000 ₸ и 1200 тенге','100000 KZT + 1 350,50 теңге'),[[1200],[1350.5]]);
+});

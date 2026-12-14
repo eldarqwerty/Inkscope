@@ -1,3 +1,4 @@
+import { useLabels } from '../lib/labels.js';
 import CheckedOn from './CheckedOn.jsx';
 import Logo from './Logo.jsx';
 import { Link } from '../lib/router.jsx';
@@ -5,6 +6,7 @@ import { useI18n } from '../i18n.jsx';
 import { LAW_BASE_CHECKED_ON } from '../../shared/kzLaw.js';
 
 export default function Footer() {
+  const l = useLabels();
   const { t } = useI18n();
   return (
     <footer className="footer">
@@ -22,6 +24,7 @@ export default function Footer() {
           </p>
           <nav className="footer-links" aria-label="Footer">
             <Link to="/scan">{t('nav.cta')}</Link>
+            {['templates','compare','pricing','account','terms'].map(key => <Link key={key} to={'/'+key}>{l(key)}</Link>)}
             <Link to="/privacy">{t('nav.privacy')}</Link>
             <a href="https://adilet.zan.kz" target="_blank" rel="noreferrer">adilet.zan.kz</a>
           </nav>

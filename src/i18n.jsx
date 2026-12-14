@@ -6,7 +6,7 @@ const N = Object.keys(LAW_REFS).length;
 
 const STR = {
   en: {
-    'nav.create': 'Create a lease',
+    'nav.create': 'Create contract',
     'nav.how': 'How it works',
     'nav.law': 'The law base',
     'nav.privacy': 'Privacy',
@@ -82,7 +82,7 @@ const STR = {
     'priv.1': "Our server keeps the content in memory for up to 20 minutes for questions.",
     'priv.2': "Google Gemini processes the document. Remove personal details first.",
     'priv.3': 'Your history stays in this browser. Clear it any time.',
-    'priv.4': 'No account, no ads, no tracking cookies.',
+    'priv.4': 'No sign-up required, no ads, no tracking cookies.',
     'priv.more': 'Read the full privacy note',
 
     'faq.h2': 'Questions',
@@ -221,7 +221,7 @@ const STR = {
     'scan.staticBanner': 'Preview version: try the three sample contracts. Checking your own file works on the full deployed version.',
 
     'privacy.h1': 'Privacy, in plain words',
-    'privacy.updated': 'Last updated: 8 December 2026',
+    'privacy.updated': 'Last updated: 14 December 2026',
   },
 
   ru: {
@@ -301,7 +301,7 @@ const STR = {
     'priv.1': "Для вопросов сервер держит содержимое в памяти до 20 минут.",
     'priv.2': "Документ обрабатывает Google Gemini. Заранее убери личные данные.",
     'priv.3': 'История остаётся в этом браузере. Удалить можно в любой момент.',
-    'priv.4': 'Без аккаунта, рекламы и отслеживающих cookie.',
+    'priv.4': 'Без обязательной регистрации, рекламы и отслеживающих cookie.',
     'priv.more': 'Подробнее о приватности',
 
     'faq.h2': 'Вопросы',
@@ -440,7 +440,7 @@ const STR = {
     'scan.staticBanner': 'Демо-версия: попробуй три примера договоров. Проверка своего файла работает в полной версии с сервером.',
 
     'privacy.h1': 'Приватность простыми словами',
-    'privacy.updated': 'Обновлено: 8 декабря 2026',
+    'privacy.updated': 'Обновлено: 14 декабря 2026',
   },
 
   kk: {
@@ -520,7 +520,7 @@ const STR = {
     'priv.1': "Сұрақтарға жауап беру үшін сервер мазмұнды жадта 20 минутқа дейін ұстайды.",
     'priv.2': "Құжатты Google Gemini өңдейді. Алдымен жеке деректерді өшіріңіз.",
     'priv.3': 'Тарих осы браузерде қалады. Кез келген уақытта өшіруге болады.',
-    'priv.4': 'Аккаунтсыз, жарнамасыз, бақылайтын cookie-сіз.',
+    'priv.4': 'Міндетті тіркеусіз, жарнамасыз, бақылайтын cookie-сіз.',
     'priv.more': 'Құпиялылық туралы толығырақ',
 
     'faq.h2': 'Сұрақтар',
@@ -659,7 +659,7 @@ const STR = {
     'scan.staticBanner': 'Демо-нұсқа: үш мысал шартты байқап көріңіз. Өз файлыңызды тексеру сервері бар толық нұсқада жұмыс істейді.',
 
     'privacy.h1': 'Құпиялылық қарапайым тілмен',
-    'privacy.updated': 'Жаңартылды: 2026 жылғы 8 желтоқсан',
+    'privacy.updated': 'Жаңартылды: 2026 жылғы 14 желтоқсан',
   },
 };
 

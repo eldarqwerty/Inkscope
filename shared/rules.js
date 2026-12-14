@@ -1,0 +1,25 @@
+// A cue to check the context, never an automatic legal finding.
+export function checkTerms(text) {
+  const rules = [
+    ['LC-68', /(?:рабоч[а-я]+ недел[а-я]*|в неделю)[^\d.\n]{0,40}(\d{1,3})\s*час|(\d{1,3})\s*час[а-я]*\s+в неделю/giu, n => n > 40],
+    ['LC-88', /(?:ежегодн[а-я]*|оплачиваем[а-я]*)[^\n.\d]{0,45}отпуск[а-я]*[^\n.\d]{0,40}(\d{1,3})\s*календарн/giu, n => n < 24],
+    ['LC-36', /испытательн[а-я]*\s+срок[а-я]*[^\d.\n]{0,35}(\d{1,2})\s*месяц/giu, n => n > 3],
+  ];
+  return rules.flatMap(([id,re,check]) => {
+    const hit = Array.from(text.matchAll(re)).find(m => check(Number(m[1] || m[2])));
+    return hit ? [{ id, quote:hit[0] }] : [];
+  });
+}
+
+export function costTotal(fee,deposit,base,percent,days) {
+  const penalty = Math.round(base * percent * days / 100);
+  return { penalty, total:fee + deposit + penalty };
+}
+
+// Compare explicit KZT figures only. A changed amount does not by itself imply a loss.
+export function changedAmounts(before,after) {
+  const amounts = text => new Set(Array.from(text.matchAll(/(?<![\d.,])\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?\s*(?:₸|тенге|теңге|KZT)(?!\p{L})/giu),
+    m => Number.parseFloat(m[0].replace(/\s/g,'').replace(',','.'))).filter(Number.isFinite));
+  const a = amounts(before), b = amounts(after);
+  return [[...a].filter(v => !b.has(v)), [...b].filter(v => !a.has(v))];
+}
