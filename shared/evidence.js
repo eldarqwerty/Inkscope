@@ -1,15 +1,20 @@
 export const TEXT_LIMIT = 60_000;
 
-// Compare against source characters, allowing only changes in whitespace.
+// Keep punctuation substitutions one UTF-16 unit wide so source offsets stay valid.
+function normalizeTypography(value) {
+  return value.replace(/[«»“”„]/g, '"').replace(/[‘’]/g, "'").replace(/[‐‑–—]/g, '-');
+}
+
 export function matchQuotes(text, flags) {
   const offsets = [];
-  const normalized = text.replace(/\s+|\S/g, (part, offset) => {
+  const normalized = normalizeTypography(text).replace(/\s+|\S/g, (part, offset) => {
     offsets.push(offset);
     return part.length > 1 || /\s/.test(part) ? ' ' : part;
   });
   offsets.push(text.length);
   return flags.map(({ quote }) => {
-    const needle = quote?.trim().replace(/\s+/g, ' ');
+    if (typeof quote !== 'string') return null;
+    const needle = normalizeTypography(quote.trim()).replace(/\s+/g, ' ');
     if (!needle || needle.length < 8) return null;
     const at = normalized.indexOf(needle);
     if (at < 0) return null;

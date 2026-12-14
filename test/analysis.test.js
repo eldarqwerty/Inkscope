@@ -22,6 +22,10 @@ test('API checks source evidence before returning the report', async t => {
   t.after(() => server.close());
   await once(server, 'listening');
   const request = globalThis.fetch;
+  const diagnostics = await request(`http://127.0.0.1:${server.address().port}/api/models`);
+  assert.equal(diagnostics.status, 404);
+  assert.equal(diagnostics.headers.get('x-frame-options'), 'DENY');
+  assert.deepEqual(await diagnostics.json(), { error: 'not_found' });
   const analyze = text => {
     const body = new FormData();
     body.append('text', text);
@@ -87,4 +91,17 @@ test('follow-up requests work with pasted text and no prior analysis session', a
   assert.equal(fileResponse.status, 200);
   assert.deepEqual(await fileResponse.json(), answer);
   assert.equal(model.mock.callCount(), 2);
+});
+
+test('typographic variants map to original source characters without changing amounts', () => {
+  const text = '📄  «Аренда»  —\n25 000 ₸. Tenant’s fee – 500 ₸.';
+  const flags = groundFlags(text, [
+    { quote: '"Аренда" - 25 000 ₸' },
+    { quote: "Tenant's fee - 500 ₸" },
+    { quote: '«Аренда» — 26 000 ₸', lawRefId: 'LC-36', lawStatus: 'violates' },
+  ]);
+  assert.equal(flags[0].quote, '«Аренда»  —\n25 000 ₸');
+  assert.equal(flags[1].quote, 'Tenant’s fee – 500 ₸');
+  assert.equal(flags[2].quote, '');
+  assert.equal(flags[2].lawStatus, 'unclear');
 });

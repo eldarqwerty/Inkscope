@@ -12,7 +12,7 @@
 
 ## Live demo if time allows
 
-Open the text tab, choose Kazakhstan and paste this fictional clause. A local result appears before pressing the AI button. The Russian text is intentional because the browser rules currently cover English and Russian employment contracts.
+Open the text tab, choose Kazakhstan and paste this fictional clause. A local result appears before pressing the AI button.
 
 > Employment agreement. The employee works 48 hours per week. Pay is specified in a separate clause.
 
