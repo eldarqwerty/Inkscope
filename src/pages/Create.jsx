@@ -28,7 +28,7 @@ const copy = {
   },
   en: {
     preview: 'Live preview', completed: 'Completed', close: 'Close',
-    title: 'Residential lease', intro: 'Apartment in Kazakhstan · Document in Russian',
+    title: 'Residential lease', intro: 'Apartment in Kazakhstan · English draft',
     request: 'Describe your lease', example: 'Fill example', extract: 'Fill from description',
     hint: '230,000 KZT monthly, no deposit, 1 February to 31 December 2027. Pay by day 5. Utilities included, cats allowed.',
     privacy: 'Filling from a description sends it to Google Gemini. Omit personal data or fill out the form manually.',
@@ -95,7 +95,7 @@ export default function Create() {
   function generate(e) {
     e.preventDefault();
     if (!leaseReady(terms)) return;
-    edit(leaseDocument({ ...terms, ...personal }));
+    edit(leaseDocument({ ...terms, ...personal }, lang));
     window.scrollTo(0, 0);
   }
 

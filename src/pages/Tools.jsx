@@ -3,7 +3,7 @@ import { diffWordsWithSpace } from 'diff';
 import { Link } from '../lib/router.jsx';
 import { useLabels } from '../lib/labels.js';
 import { useI18n } from '../i18n.jsx';
-import { templates } from '../lib/templates.js';
+import { englishDrafts, templates } from '../lib/templates.js';
 import { DocumentEditor } from '../components/DocumentEditor.jsx';
 import LawChip from '../components/LawChip.jsx';
 import { checkTerms, costTotal, changedAmounts } from '../../shared/rules.js';
@@ -16,7 +16,7 @@ export function Templates() {
   const [draft, edit] = useState(null);
   const label = k => templates[k][{ru:0,en:1,kk:2}[lang]];
   const articles = { work:'28, 33, 68, 88, 113', services:'683, 685, 686', freelance:'616, 620, 623', sale:'406, 407', receipt:'715, 716, 722' };
-  const source = templates[type]?.[3] || '';
+  const source = (lang === 'en' ? englishDrafts[type] : templates[type]?.[3]) || '';
   const keys = [...source.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]);
   const text = source.replace(/\[([^\]]+)\]/g, (m,k) => fields[k]?.trim() || m);
   return <main className="page creator"><div className="wrap suite">
@@ -33,7 +33,7 @@ export function Templates() {
           <section className="panel card">{keys.map(k => <label key={k}>{k}<input value={fields[k] || ''} onChange={e => fill({...fields,[k]:e.target.value})} /></label>)}
             <button className="btn btn-ink" onClick={() => { edit(text);window.scrollTo(0,0); }}>{t('nav.create')} →</button>
           </section>
-          <aside className="card panel paper-text" lang="ru">{text}</aside>
+          <aside className="card panel paper-text" lang={lang}>{text}</aside>
         </div>
       </>}
   </div></main>;
@@ -45,7 +45,7 @@ export function RuleChecks({ text, showEmpty = false }) {
   if (!matches.length && !showEmpty) return null;
   return <section className="panel card">
     <strong>{l('', 'Проверка по правилам РК · сверь контекст и исключения','KZ rules · verify context and exceptions','ҚР ережелері · мәнмәтін мен ерекшеліктерді тексеріңіз')}</strong>
-    <p className="small muted">{l('', 'Три локальных правила для русскоязычных трудовых договоров: рабочая неделя, отпуск и испытательный срок. Текст для этой проверки остаётся в браузере.', 'Three rules for Russian-language employment contracts check workweek, leave and probation. This check runs in your browser.', 'Үш ереже орыс тіліндегі еңбек шарттарында жұмыс аптасын, демалыс пен сынақ мерзімін тексереді. Тексеру браузерде орындалады.')}</p>
+    <p className="small muted">{l('', 'Три локальных правила для трудовых договоров на русском и английском: рабочая неделя, отпуск и испытательный срок. Текст для этой проверки остаётся в браузере.', 'Three rules for English and Russian employment contracts check workweek, leave and probation. This check runs in your browser.', 'Үш ереже орыс тіліндегі еңбек шарттарында жұмыс аптасын, демалыс пен сынақ мерзімін тексереді. Тексеру браузерде орындалады.')}</p>
     {!matches.length && <p className="small">{l('', 'Совпадений с правилами нет. Нужна полная проверка договора.', 'No rule matched. The contract still needs a full review.', 'Ережелерге сәйкестік табылмады. Шартты толық тексеру қажет.')}</p>}
     {matches.map(({id,quote}) => <div key={id}><q>{quote}</q><LawChip id={id} showRule /></div>)}
   </section>;

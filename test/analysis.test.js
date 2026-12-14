@@ -79,4 +79,12 @@ test('follow-up requests work with pasted text and no prior analysis session', a
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), answer);
   assert.equal(model.mock.callCount(), 1);
+
+  const body = new FormData();
+  body.append('question', 'What is the term?');
+  body.append('files', new Blob(['%PDF-1.4 mock contract'], { type: 'application/pdf' }), 'lease.pdf');
+  const fileResponse = await request(`http://127.0.0.1:${server.address().port}/api/ask`, { method: 'POST', body });
+  assert.equal(fileResponse.status, 200);
+  assert.deepEqual(await fileResponse.json(), answer);
+  assert.equal(model.mock.callCount(), 2);
 });

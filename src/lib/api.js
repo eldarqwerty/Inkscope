@@ -39,8 +39,7 @@ function netError() {
   return err;
 }
 
-export async function analyzeContract({ files, text, lang, jurisdiction, signal }) {
-  if (STATIC) throw staticError();
+async function uploadBody(files) {
   const ready = await Promise.all((files || []).map(shrinkImage));
   const total = ready.reduce((n, f) => n + f.size, 0);
   if (total > MAX_UPLOAD_BYTES) {
@@ -50,6 +49,12 @@ export async function analyzeContract({ files, text, lang, jurisdiction, signal 
   }
   const fd = new FormData();
   for (const f of ready) fd.append('files', f, f.name);
+  return fd;
+}
+
+export async function analyzeContract({ files, text, lang, jurisdiction, signal }) {
+  if (STATIC) throw staticError();
+  const fd = await uploadBody(files);
   if (text) fd.append('text', text);
   fd.append('lang', lang);
   fd.append('jurisdiction', jurisdiction);
@@ -65,15 +70,15 @@ export async function analyzeContract({ files, text, lang, jurisdiction, signal 
   return result;
 }
 
-export async function askContract({ question, lang, contractText }) {
+export async function askContract({ question, lang, contractText, files }) {
   if (STATIC) throw staticError();
+  const body = await uploadBody(files);
+  body.append('question', redact(question));
+  body.append('lang', lang);
+  if (contractText) body.append('contractText', redact(contractText));
   let res;
   try {
-    res = await fetch(`${API}/api/ask`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...await authHeaders() },
-      body: JSON.stringify({ question: redact(question), lang, contractText: redact(contractText || '') }),
-    });
+    res = await fetch(`${API}/api/ask`, { method: 'POST', headers: await authHeaders(), body });
   } catch {
     throw netError();
   }

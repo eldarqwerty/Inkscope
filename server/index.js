@@ -270,7 +270,7 @@ utilities: included or separate. pets: yes or no. Never invent terms or dates.`,
 });
 
 // ---------- Analysis ----------
-const LANGS = { en: 'English', ru: 'Russian', kk: 'Kazakh (Cyrillic script)' };
+const LANGS = { en: 'English', ru: 'Russian' };
 const LAW_IDS = Object.keys(LAW_REFS);
 
 const ANALYSIS_SCHEMA = {
@@ -396,25 +396,29 @@ function sanitizeAnalysis(raw, jurisdiction) {
   };
 }
 
+function fileParts(files) {
+  if (files.reduce((total, file) => total + file.size, 0) > 20 * 1024 * 1024) {
+    throw httpError(413, 'file_too_large');
+  }
+  return files.map(file => {
+    const mimeType = resolveMime(file);
+    if (!ALLOWED_MIME.test(mimeType)) throw httpError(400, 'unsupported_file');
+    if (!file.buffer?.length) throw httpError(400, 'empty_file');
+    if (mimeType === 'text/plain') return { text: redact(file.buffer.toString('utf8')) };
+    return { inlineData: { mimeType, data: file.buffer.toString('base64') } };
+  });
+}
+
 app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), async (req, res) => {
   const files = req.files || [];
   try {
-    const lang = LANGS[req.body?.lang] ? req.body.lang : 'en';
+    const lang = req.body?.lang === 'ru' ? 'ru' : 'en';
     const jurisdiction = req.body?.jurisdiction === 'OTHER' ? 'OTHER' : 'KZ';
-    if (files.reduce((n,f) => n + f.size, 0) > 20 * 1024 * 1024) throw httpError(413,'file_too_large');
     const original = String(req.body?.text || '').replace(/\r\n?/g, '\n').trim();
     const text = redact(original);
     if (!files.length && original.length > TEXT_LIMIT) throw httpError(413, 'text_too_long');
-    const parts = [];
-
+    const parts = fileParts(files);
     if (files.length) {
-      for (const f of files) {
-        const mimeType = resolveMime(f);
-        if (!ALLOWED_MIME.test(mimeType)) throw httpError(400, 'unsupported_file');
-        if (!f.buffer?.length) throw httpError(400, 'empty_file');
-        if (mimeType === 'text/plain') parts.push({ text: redact(f.buffer.toString('utf8')) });
-        else parts.push({ inlineData: { mimeType, data: f.buffer.toString('base64') } });
-      }
       parts.push({ text: 'Read every page (OCR scans and photos carefully) and return the structured analysis.' });
     } else if (text.length >= 40) {
       parts.push({ text: `Contract text:\n\n${text}` });
@@ -446,14 +450,18 @@ const QA_SCHEMA = {
   properties: { answer: { type: Type.STRING }, quote: { type: Type.STRING } },
 };
 
-app.post('/api/ask', countUsage, aiRateLimit, async (req, res) => {
+app.post('/api/ask', countUsage, aiRateLimit, upload.array('files', 8), async (req, res) => {
   try {
     const question = redact(String(req.body?.question || '').trim().slice(0, 500));
     if (question.length < 3) throw httpError(400, 'no_question');
-    const lang = LANGS[req.body?.lang] ? req.body.lang : 'en';
+    const lang = req.body?.lang === 'ru' ? 'ru' : 'en';
     const contractText = redact(String(req.body?.contractText || '').slice(0, TEXT_LIMIT));
-    if (contractText.length < 40) throw httpError(410, 'qa_expired');
-    const parts = [{ text: `Contract text:\n\n${contractText}` }, { text: `Question: ${question}` }];
+    const parts = fileParts(req.files || []);
+    if (!parts.length) {
+      if (contractText.length < 40) throw httpError(410, 'qa_expired');
+      parts.push({ text: `Contract text:\n\n${contractText}` });
+    }
+    parts.push({ text: `Question: ${question}` });
 
     const sys = `You answer questions about the contract provided, in ${LANGS[lang]}. Use only what the contract says, in 2-4 plain sentences. If the contract does not say, answer that clearly. Put the most relevant verbatim quote in "quote", or "" if none. Information, not legal advice.`;
     const answer = await callModel(sys, parts, QA_SCHEMA);

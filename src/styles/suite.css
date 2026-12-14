@@ -68,3 +68,21 @@ body:has(.quick[open]) { overflow:hidden; }
 .quick-list small { display:block; color:var(--muted); font-size:.8rem; }
 .quick-list p { padding:18px; }
 .quick-foot { background:var(--paper); color:var(--muted); font-size:.75rem; }
+
+.pricing .page-head { text-align:center; }
+.pricing .lead { margin-inline:auto; }
+.pricing .audience { justify-self:center; max-width:100%; }
+.pricing .audience button { padding:10px clamp(10px,2vw,26px); }
+.offers { align-items:stretch; }
+.offer { grid-template-rows:auto minmax(4.8em,auto) auto 1fr auto; }
+.offer ul { padding:18px 0 0; border-top:1px solid var(--rule); list-style:none; }
+.offer li { padding:5px 0 5px 24px; position:relative; }
+.offer li::before { content:'✓'; position:absolute; left:0; color:var(--gold); }
+.offer.active-plan li::before { color:var(--accent); }
+.offer-actions { display:grid; gap:12px; }
+.offer .btn { white-space:normal; text-align:center; }
+.estimate { grid-template-columns:minmax(160px, .6fr) 1fr 1fr; align-items:center; gap:28px; }
+@media(max-width:840px) {
+  .estimate { grid-template-columns:1fr; gap:14px; }
+  .offer { grid-template-rows:auto; }
+}

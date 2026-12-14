@@ -68,3 +68,13 @@ test('founder membership requires an exact configured user ID', async () => {
   assert.equal(isFounder('second', 'first, second'), true);
   assert.equal(isFounder('other', 'first, second'), false);
 });
+
+test('English local checks preserve quotes and respect threshold boundaries', () => {
+  assert.deepEqual(checkTerms('40 hours per week. Annual leave is 24 calendar days. Probation is 3 months.'), []);
+  const text = '48 hours per week. Annual paid leave is 20 calendar days. Probationary period of 6 months.';
+  assert.deepEqual(checkTerms(text), [
+    { id: 'LC-68', quote: '48 hours per week' },
+    { id: 'LC-88', quote: 'Annual paid leave is 20 calendar days' },
+    { id: 'LC-36', quote: 'Probationary period of 6 months' },
+  ]);
+});

@@ -29,19 +29,44 @@ export function leaseReady(data) {
   return requiredTerms.every(k => fields[k]) && fields.start < fields.end;
 }
 
-export function leaseDocument(d) {
+export function leaseDocument(d, lang = 'ru') {
   if (!leaseReady(d)) throw new Error('Incomplete lease');
-  return leaseBlocks(d).map(block => block.text).join('\n\n');
+  return leaseBlocks(d, lang).map(block => block.text).join('\n\n');
 }
 
 // The preview and export share one template. Only the preview allows gaps.
-export function leaseBlocks(input) {
+export function leaseBlocks(input, lang = 'ru') {
   const { owner, tenant, address, extra } = input;
   const d = { owner, tenant, address, extra, ...leaseTerms(input) };
   const money = v => !v ? '_____ тенге' : Number(v).toLocaleString('ru-RU') + ' тенге';
   const date = v => !v ? '__.__.____' : v.split('-').reverse().join('.');
   const blank = '________________________';
   const name = key => d[key]?.trim() || blank;
+  if (lang === 'en') {
+    const amount = value => value ? 'KZT ' + Number(value).toLocaleString('en-US') : 'KZT _____';
+    return [
+      { id: 'title', text: 'RESIDENTIAL LEASE AGREEMENT' },
+      { id: 'place', text: 'Place ' + blank + '       Date ' + blank },
+      { id: 'owner tenant', text: `${name('owner')} (Landlord) and ${name('tenant')} (Tenant) agree as follows.` },
+      { id: 'h1', text: '1. Property and term' },
+      { id: 'address start end', text: `The Landlord leases the apartment at ${name('address')} to the Tenant for residential use from ${date(d.start)} through ${date(d.end)} inclusive. The Landlord confirms the right to lease the apartment and provides proof before handing over the keys.` },
+      { id: 'handover', text: 'At handover and return the parties sign records listing the inventory, defects, meter readings and number of keys.' },
+      { id: 'h2', text: '2. Payments' },
+      { id: 'rent day', text: `Monthly rent is ${amount(d.rent)}. The first payment is due at handover. Later payments are due by day ${d.day || '__'} of each current month. Partial months are prorated by days of occupancy. A bank record or receipt confirms payment. The parties agree rent changes in writing subject to applicable law.` },
+      { id: 'utilities', text: !d.utilities ? 'Utilities ____________________' : d.utilities === 'included' ? 'Rent includes utilities. The Landlord pays the bills.' : 'The Tenant pays utility bills separately for the lease period upon presentation.' },
+      { id: 'deposit', text: !d.deposit ? 'Deposit ____________________' : d.deposit === '0' ? 'No deposit is required.' : `The Tenant pays a deposit of ${amount(d.deposit)} at handover. The Landlord returns it within seven calendar days after the apartment is returned. Deductions require a written calculation and evidence of outstanding debt or damage caused by the Tenant. Normal wear is excluded.` },
+      { id: 'h3', text: '3. Use and repairs' },
+      { id: 'repairs', text: 'The Landlord keeps the apartment habitable and pays for major repairs and urgent repairs outside the responsibility of the Tenant. The Tenant takes care of the apartment, pays for routine repairs and reports emergencies immediately.' },
+      { id: 'pets', text: d.pets === 'yes' ? 'Pets are allowed.' : d.pets === 'no' ? 'Pets are prohibited.' : '' },
+      { id: 'h4', text: '4. Termination' },
+      { id: 'termination', text: 'The parties may terminate early by agreement or on the grounds and under the procedures provided by Kazakhstan law. The Tenant returns the apartment and keys under a signed record allowing for normal wear.' },
+      { id: 'law', text: 'Kazakhstan law applies. Each party receives one signed copy.' },
+      { id: 'extra', text: d.extra?.trim() ? '5. Additional terms\n' + d.extra.trim() : '' },
+      { id: 'sign', text: 'Contact details and signatures' },
+      { id: 'landlord', text: 'Landlord   ' + name('owner') + '   Phone ______________   Signature __________' },
+      { id: 'renter', text: 'Tenant   ' + name('tenant') + '   Phone ______________   Signature __________' },
+    ].filter(block => block.text);
+  }
   return [
     { id: 'title', text: 'ДОГОВОР НАЙМА ЖИЛИЩА' },
     { id: 'place', text: 'Место заключения ' + blank + '       Дата ' + blank },

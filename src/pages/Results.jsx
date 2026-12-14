@@ -176,7 +176,8 @@ function Missing({ a }) {
   );
 }
 
-function Ask({ a }) {
+function Ask({ a, attachments }) {
+  const labels = useLabels();
   const { t } = useI18n();
   const [q, setQ] = useState('');
   const [msgs, setMsgs] = useState([]);
@@ -188,7 +189,7 @@ function Ask({ a }) {
     setMsgs(m => [...m, { role: 'user', text }]);
     setBusy(true);
     try {
-      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText });
+      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText, files: attachments });
       setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote }]);
     } catch (e) {
       const offline = ['network', 'ai_not_configured', 'ai_key_invalid', 'static'].includes(e.code);
@@ -201,6 +202,7 @@ function Ask({ a }) {
   return (
     <section className="block ask">
       <h2 className="h3 block-h">{t('res.ask')}</h2>
+      {attachments?.length > 0 && <p className="small muted">{labels('', 'С каждым вопросом файлы повторно отправляются в Gemini. Они доступны только в этом открытом отчёте.', 'Each question resends the files to Gemini. Attachments are available only in this open report.')}</p>}
       <div className="ask-chips">
         {[1, 2, 3].map(i => (
           <button key={i} type="button" className="chip" onClick={() => send(t(`res.ask.q${i}`))} disabled={busy}>{t(`res.ask.q${i}`)}</button>
@@ -225,7 +227,7 @@ function Ask({ a }) {
   );
 }
 
-export default function Results({ analysis: a, onBack }) {
+export default function Results({ analysis: a, onBack, attachments }) {
   const { t, lang } = useI18n();
   const [copied, copy] = useCopy();
   const labels = useLabels();
@@ -307,7 +309,7 @@ export default function Results({ analysis: a, onBack }) {
             ))}
           </div>
           <Missing a={a} />
-          {a.sourceText?.length >= 40 ? <Ask a={a} /> : <p className="muted small">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
+          {a.sourceText?.length >= 40 || attachments?.length ? <Ask a={a} attachments={attachments} /> : <p className="muted small">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
           <p className="disclaimer">{t('res.disclaimer')}</p>
         </div>
 

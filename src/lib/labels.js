@@ -44,7 +44,7 @@ const labels = {
   storeNote:['До 12 документов и 20 проверок. Любой с доступом к профилю браузера сможет их прочитать. Данные не синхронизируются и остаются после выхода.','Up to 12 drafts and 20 checks. Anyone using this browser profile can read them. They stay here after sign-out and do not sync.','12 құжат пен 20 тексеруге дейін. Браузер профилін пайдаланатын кез келген адам оқи алады. Деректер шыққаннан кейін қалады, синхрондалмайды.'],
   interest:['Мне интересен тариф','Register interest','Тариф қызықтырады'],
   cancelInterest:['Отменить интерес','Remove interest','Өтінімді қайтару'],
-  draft:['Черновик для обсуждения. Заполни пропуски и проверь условия с юристом до подписания. Документ на русском языке.','Russian draft for discussion. Fill in the gaps and have a lawyer review it before signing.','Талқылауға арналған орыс тіліндегі жоба. Бос жерлерді толтырып, қол қоюдан бұрын заңгерге тексертіңіз.'],
+  draft:['Черновик для обсуждения. Заполни пропуски и проверь условия с юристом до подписания. Документ на русском языке.','Draft for discussion. Fill in the gaps and have a lawyer review it before signing.','Талқылауға арналған орыс тіліндегі жоба. Бос жерлерді толтырып, қол қоюдан бұрын заңгерге тексертіңіз.'],
 };
 export function useLabels() {
   const { lang } = useI18n();

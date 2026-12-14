@@ -42,12 +42,12 @@ export function DocumentEditor({ initial, onBack, id, copy }) {
       <button className="btn btn-ink" disabled={!draft.trim()} onClick={() => window.print()}>{copy?.print || 'PDF'}</button>
     </div>
     <p className="small">{copy?.notice || l('draft')}</p>
-    <textarea lang="ru" aria-label={copy?.draft || l('files')} value={draft} onChange={e => {edit(e.target.value); report('');}} />
+    <textarea aria-label={copy?.draft || l('files')} value={draft} onChange={e => {edit(e.target.value); report('');}} />
     <div className="actions">
       <button className="btn btn-ink" disabled={!draft.trim()} onClick={save}>{l('save')}</button>
       {notice && <span role="status">{l(notice)}</span>}
       <span className="small muted">{l('storeNote')}</span>
     </div>
-    <div className="lease-print" lang="ru">{draft}</div>
+    <div className="lease-print">{draft}</div>
   </section>;
 }

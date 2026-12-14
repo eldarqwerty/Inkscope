@@ -33,9 +33,6 @@ function useAccount() {
   return { user, profile, set, message, notify };
 }
 
-const plans = [
-  ['Pro',50,20,100], ['Business',300,100,500],
-];
 const metrics = ['scans','drafts','questions'];
 
 function FounderBadge() {
@@ -48,49 +45,86 @@ function FounderBadge() {
 
 export function Pricing() {
   const l = useLabels();
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
   const { profile, set, notify, message } = useAccount();
+  const [teams, setTeams] = useState(false);
+  const [volume, setVolume] = useState(1);
+  const copy = (en, ru) => lang === 'ru' ? ru : en;
+  const money = n => n.toLocaleString('ru-RU') + ' ₸';
+  const checks = copy('checks', 'проверок');
+  const cards = teams ? [
+    {
+      id: 'business', title: 'Business', price: money(prices.business), unit: l('month'),
+      buyer: copy('For rental agencies reviewing leases across a portfolio.', 'Агентствам, которые регулярно проверяют договоры найма.'),
+      features: [`300 ${checks}`, copy('100 AI form fills', '100 заполнений с ИИ'), copy('500 follow-up questions', '500 вопросов по договорам')],
+      link: '/compare', action: l('compare'),
+    },
+    {
+      id: 'campus', title: copy('University pilot', 'Пилот для вузов'), price: copy('By agreement', 'По запросу'), unit: copy('per cohort', 'за группу'),
+      buyer: copy('For career centres teaching students to review their first job offer.', 'Карьерным центрам, которые учат студентов проверять первый трудовой договор.'),
+      features: [copy('One workshop for 20 students', 'Занятие для 20 студентов'), copy('Two fictional contracts per student', 'Два учебных договора на студента'), copy('Compare accuracy and time with and without the tool', 'Сравнение точности и времени с сервисом и без него')],
+      link: '/scan?sample=job', action: copy('Try the exercise', 'Открыть задание'),
+    },
+  ] : [
+    {
+      id: 'free', title: copy('Free beta', 'Бесплатная бета'), price: money(0), unit: copy('today', 'сейчас'),
+      buyer: copy('Explore a sample or check your own contract.', 'Попробуй на примере или проверь свой договор.'),
+      features: [copy('No account required', 'Без регистрации'), copy('English and Russian reports', 'Отчёты на английском и русском'), copy('Rate limits apply', 'Частота запросов ограничена')],
+      link: '/scan', action: t('nav.cta'),
+    },
+    {
+      id: 'single', title: copy('Single check', 'Разовая проверка'), price: money(prices.single), unit: copy('per contract', 'за договор'),
+      buyer: copy('For a new lease, a first job or a microloan.', 'Для аренды квартиры, первой работы или микрокредита.'),
+      features: [copy('One risk report', 'Один отчёт о рисках'), copy('Relevant clauses and legal references', 'Пункты договора и ссылки на закон'), copy('No renewal', 'Без автопродления')],
+      link: '/scan?sample=loan', action: copy('View a report', 'Посмотреть отчёт'),
+    },
+    {
+      id: 'pro', title: 'Pro', price: money(prices.pro), unit: l('month'),
+      buyer: copy('For independent rental agents handling several leases each week.', 'Частным риелторам, которые проверяют несколько договоров в неделю.'),
+      features: [`50 ${checks}`, copy('20 AI form fills', '20 заполнений с ИИ'), copy('100 follow-up questions', '100 вопросов по договорам')],
+      link: '/create', action: copy('Try the lease builder', 'Создать договор найма'),
+    },
+  ];
+  const singleCost = volume * prices.single;
+  const monthly = volume <= 50 ? 'pro' : 'business';
+  const savings = singleCost - prices[monthly];
+
   function interest(plan) {
-    if (profile?.role === 'founder') return <span className="tag">Founder · ∞</span>;
-    if (!profile) return <span className="tag">{l('later')}</span>;
+    if (!profile || profile.role === 'founder' || plan === 'free' || plan === 'campus') return null;
     const chosen = profile.interest === plan;
     return <button className="textbtn" onClick={async () => {
       try { set(await accountRequest('interest', chosen ? null : plan)); notify(''); }
       catch { notify('error'); }
     }}>{l(chosen ? 'cancelInterest' : 'interest')}</button>;
   }
-  return <main className="page"><div className="wrap suite">
-    <header className="page-head"><p className="kicker">{l('free')}</p><h1 className="h1">{l('pricing')}</h1><p className="lead">{l('beta')}</p></header>
+
+  return <main className="page"><div className="wrap suite pricing">
+    <header className="page-head"><h1 className="h1">{l('pricing')}</h1><p className="lead">{l('beta')}</p></header>
     {profile?.role === 'founder' && <FounderBadge />}
-    <div className="plans">
-      <section className="panel card plan active-plan">
-        <h2 className="h3">{l('', 'Бесплатная бета', 'Free beta', 'Тегін бета')}</h2>
-        <Link className="btn btn-marker" to="/scan">{t('nav.cta')} →</Link>
-      </section>
-      <section className="panel card plan">
-        <h2 className="h3">{l('single')}</h2>
-        <div><strong className="price">{prices.single} ₸</strong></div>
-        <p className="muted">{l('', 'Предварительная цена одной проверки после беты.', 'Proposed price for one check after beta.', 'Бетадан кейінгі бір тексерудің болжамды бағасы.')}</p>
-        {interest('single')}
-      </section>
-      <section className="panel card plan">
-        <h2 className="h3">{l('', 'Пилот для вузов', 'University pilot', 'ЖОО пилоты')}</h2>
-        <p>{l('', 'Занятие по финансовой грамотности с учебными договорами и замером результатов до и после использования Inkscope.', 'A financial literacy pilot using practice contracts to measure how students spot risks with and without Inkscope.', 'Оқу шарттары арқылы студенттердің тәуекелдерді Inkscope көмегімен және өздігінен анықтауын салыстыратын қаржылық сауаттылық пилоты.')}</p>
-        <p className="muted">{l('', 'Программа и цена обсуждаются с вузом.', 'Scope and pricing are agreed with each university.', 'Бағдарлама мен баға ЖОО-мен келісіледі.')}</p>
-      </section>
+    <div className="seg audience" role="group" aria-label={l('pricing')}>
+      {[copy('Individuals', 'Для себя'), copy('Organizations', 'Организациям')].map((title, i) =>
+        <button type="button" key={title} aria-pressed={teams === Boolean(i)} className={teams === Boolean(i) ? 'is-on' : ''} onClick={() => setTeams(Boolean(i))}>{title}</button>)}
     </div>
-    <details className="panel card">
-      <summary>{l('', 'Планируемые подписки', 'Planned subscriptions', 'Жоспарланған жазылымдар')}</summary>
-      <div className="plans">{plans.map(([name,...limits]) => <section className="panel card plan" key={name}>
-        <h2 className="h3">{name}</h2>
-        <div><strong className="price">{prices[name.toLowerCase()].toLocaleString('ru-RU')} ₸</strong> / {l('month')}</div>
-        <dl>{metrics.map((key,j) => <div className="pair" key={key}><dt>{l(key)}</dt><dd className="mono">{limits[j]}</dd></div>)}</dl>
-        {interest(name.toLowerCase())}
-      </section>)}</div>
-    </details>
+    <div className={teams ? 'duo offers' : 'plans offers'}>
+      {cards.map(card => <section key={card.id} className={'panel card offer ' + (card.id === 'single' || card.id === 'business' ? 'active-plan' : '')}>
+        <h2 className="h3">{card.title}</h2>
+        <p>{card.buyer}</p>
+        <div><strong className="price">{card.price}</strong> <span className="small">{card.unit}</span></div>
+        <ul>{card.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+        <div className="offer-actions"><Link className="btn btn-marker" to={card.link}>{card.action} →</Link>{interest(card.id)}</div>
+      </section>)}
+    </div>
     {message && <p role="alert">{l(message)}</p>}
-    <p className="muted">{l('', 'В бете действуют технические ограничения на частоту запросов. Ручное создание, сравнение и экспорт доступны без ИИ.','Beta requests are rate limited. Manual drafting, comparison and export work without AI.','Бетада сұрау жиілігі шектелген. Қолмен жасау, салыстыру және экспорт ЖИ-сіз жұмыс істейді.')}</p>
-    <Link to="/account">{l('account')} →</Link>
+    <section className="card panel estimate">
+      <label htmlFor="volume">{copy('Contracts per month', 'Договоров в месяц')}
+        <input id="volume" type="number" min="1" max="300" value={volume} onChange={e => setVolume(e.target.value === '' ? '' : Math.min(300, Math.max(1, Math.round(Number(e.target.value)))))} />
+      </label>
+      <div aria-live="polite">{volume !== '' && <>
+        <strong>{copy('Single checks', 'По одному')} · {money(singleCost)} &nbsp; / &nbsp; {monthly === 'pro' ? 'Pro' : 'Business'} · {money(prices[monthly])}</strong>
+        <p>{savings > 0 ? copy('Monthly plan saves ', 'Экономия с подпиской — ') : copy('Single checks save ', 'Экономия без подписки — ')}{money(Math.abs(savings))}</p>
+      </>}</div>
+      <p className="small muted">{copy('Estimate for 1–300 checks after beta. Pro covers up to 50 checks. Business covers up to 300.', 'Расчёт на 1–300 проверок после беты. Pro включает до 50 проверок, Business — до 300.')}</p>
+    </section>
   </div></main>;
 }
 

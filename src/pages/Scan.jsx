@@ -76,7 +76,7 @@ function Input({ onResult, onSample, history, setHistory }) {
       const analysis = { ...data, sourceText: useText || '' };
       const label = useFiles.length ? useFiles[0].name + (useFiles.length > 1 ? ` +${useFiles.length - 1}` : '') : (analysis.summary.title || 'Text');
       if (remember) setHistory(saveToHistory(analysis, label));
-      onResult({ analysis });
+      onResult({ analysis, attachments: useFiles });
     } catch (e) {
       if (e.name === 'AbortError') return;
       const key = `err.${e.code}`;
@@ -239,7 +239,7 @@ export default function Scan() {
   if (analysis) {
     return (
       <main className="page scan-page">
-        <div className="wrap"><Results analysis={analysis} onBack={reset} /></div>
+        <div className="wrap"><Results attachments={sample ? undefined : state.attachments} analysis={analysis} onBack={reset} /></div>
       </main>
     );
   }

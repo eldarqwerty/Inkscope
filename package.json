@@ -3,7 +3,7 @@
   "version": "2.0.0",
   "private": true,
   "type": "module",
-  "description": "inkscope: checks rental, job and microloan contracts against Kazakhstan law in Kazakh, Russian and English.",
+  "description": "inkscope: checks rental, job and microloan contracts against Kazakhstan law in English and Russian.",
   "scripts": {
     "test": "node --test",
     "dev": "concurrently -k \"node --watch server/index.js\" \"vite\"",

@@ -21,3 +21,11 @@ Run `node scripts/law-review-list.mjs` for the list of covered references and of
 ## University pilot economics
 
 Request a one-session trial with a financial literacy instructor. Record the measured cost per completed report with retries, instructor setup time and what the partner would pay for a semester. Keep the proposed 490 ₸ one-off check as a separate pricing hypothesis.
+
+## Scoring the paired study
+
+Run `python3 scripts/score-students.py private/student-pilot.csv`. Use 0 or 1 for the condition, completion and correctness columns. Use attempt 1 and 2 with a consistent sequence label and different contract IDs per participant. For incomplete attempts leave duration and correctness empty. The summary excludes incomplete pairs from both conditions and counts excluded participants. Accuracy is the share of correct answers across the three tasks. Improvement compares each participant's number correct.
+
+## Reviewing changes
+
+Collect full official article extracts in UTF-8 text files named by reference ID, for example `LC-68.txt`. Keep one folder per review date. Run `node scripts/compare-laws.mjs reviewed-folder candidate-folder`. The script ignores whitespace changes and flags differences or missing extracts with source links and a nonzero exit status. It requires both snapshots and cannot detect a new article outside the curated list. Have the reviewer check effective dates before updating the rules.

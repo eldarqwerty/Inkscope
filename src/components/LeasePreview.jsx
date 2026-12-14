@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n.jsx';
 import { useEffect, useRef, useState } from 'react';
 import { leaseBlocks, leaseTerms, requiredTerms } from '../../shared/lease.js';
 import { reducedMotion } from '../lib/motion.js';
@@ -12,7 +13,7 @@ function Paper({ blocks, active }) {
     const top = line ? line.offsetTop - Math.max(16, (el.clientHeight - line.offsetHeight) / 2) : 0;
     el.scrollTo({ top, behavior: reducedMotion() ? 'instant' : 'smooth' });
   }, [active, target]);
-  return <div ref={paper} className="lease-paper" lang="ru" tabIndex={0}>
+  return <div ref={paper} className="lease-paper" tabIndex={0}>
     {blocks.map(({ id, text }) => (
       <p key={id} className={id === target ? 'current' : ''} data-section={id}>{text}</p>
     ))}
@@ -24,7 +25,8 @@ export default function LeasePreview({ values, active, labels }) {
   const [open, setOpen] = useState(false);
   const terms = leaseTerms(values);
   const count = requiredTerms.filter(k => terms[k] && (k !== 'end' || !terms.start || terms.end > terms.start)).length;
-  const blocks = leaseBlocks(values);
+  const { lang } = useI18n();
+  const blocks = leaseBlocks(values, lang);
   const indicator = <span className="mono">{count} / {requiredTerms.length}</span>;
   return <>
     <aside className="lease-preview card">
