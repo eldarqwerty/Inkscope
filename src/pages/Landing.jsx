@@ -4,7 +4,7 @@ import SplitReveal from '../components/SplitReveal.jsx';
 import Reveal from '../components/Reveal.jsx';
 import CountUp from '../components/CountUp.jsx';
 import SpotlightCard from '../components/SpotlightCard.jsx';
-import { TreeScene } from '../components/XmasTree.jsx';
+import Signature from '../components/Signature.jsx';
 import { isHolidaySeason } from '../lib/season.js';
 import CheckedOn from '../components/CheckedOn.jsx';
 import LawChip from '../components/LawChip.jsx';
@@ -306,16 +306,16 @@ function Faq() {
 }
 
 function FinalCta() {
-  const { t, lang } = useI18n();
+  const { t } = useI18n();
   return (
     <section className="final">
       <div className="wrap final-inner">
-        <SplitReveal className="h2 final-h">
-          {t('hero.h1a')} <em>{t('hero.h1b')}</em>
-        </SplitReveal>
-        <Link to="/scan" className="btn btn-light btn-lg">{t('hero.cta')} <Arrow /></Link>
+        <div className="final-copy">
+          <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
+          <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
+        </div>
+        <Signature />
       </div>
-      {isHolidaySeason() && <TreeScene className="final-tree" />}
     </section>
   );
 }
