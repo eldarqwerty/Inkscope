@@ -315,3 +315,11 @@
 
 /* technical reason under an error, for the team: small and quiet */
 .error-detail { display: block; margin-top: 6px; font-size: 0.74rem; opacity: 0.7; word-break: break-word; }
+
+.remember { display: flex; align-items: center; gap: 10px; cursor: pointer; }
+.remember input { width: 18px; height: 18px; flex: none; accent-color: var(--ink); }
+.scan-go .muted svg { flex: none; }
+.paste textarea[aria-invalid=true] { border-color: var(--red); }
+.evidence, .unmatched { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-sm); font-size: .89rem; background: var(--accent-soft); margin: 0 0 16px; }
+.evidence strong { white-space: nowrap; font-size: 1rem; }
+.quote-cap { flex-wrap: wrap; }

@@ -49,12 +49,13 @@ export async function drawRiskCard(analysis, t, lang) {
 
   const hi = analysis.flags.filter(f => f.risk === 'high').length;
   const viol = analysis.flags.filter(f => f.lawStatus === 'violates').length;
-  const verdict = hi ? t('res.verdict.high') : analysis.flags.length ? t('res.verdict.medium') : t('res.verdict.low');
+  const issues = analysis.flags.length + (analysis.missing?.length || 0);
+  const verdict = hi ? t('res.verdict.high') : issues ? t('res.verdict.medium') : t('res.verdict.low');
   ctx.fillStyle = '#111318'; ctx.font = `600 64px ${serif}`;
   wrap(ctx, verdict, W - P * 2).slice(0, 2).forEach((l, i) => ctx.fillText(l, P, 170 + i * 72));
 
   ctx.font = `500 28px ${sans}`; ctx.fillStyle = '#3A3D47';
-  const sub = viol ? `${viol} ${viol === 1 ? t('res.violation1') : t('res.violations')}` : `${analysis.flags.length} ${t('res.issues')}`;
+  const sub = viol ? `${viol} ${viol === 1 ? t('res.violation1') : t('res.violations')}` : `${issues} ${t('res.issues')}`;
   ctx.fillText(sub, P, 290);
 
   let y = 340;

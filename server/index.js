@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import { groundFlags, TEXT_LIMIT } from '../shared/evidence.js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -248,8 +249,9 @@ const LAW_IDS = Object.keys(LAW_REFS);
 
 const ANALYSIS_SCHEMA = {
   type: Type.OBJECT,
-  required: ['summary', 'flags', 'missing'],
+  required: ['isContract', 'summary', 'flags', 'missing'],
   properties: {
+    isContract: { type: Type.BOOLEAN },
     summary: {
       type: Type.OBJECT,
       required: ['contractType', 'title', 'overview', 'parties', 'money', 'dates', 'term', 'deadlineISO', 'deadlineLabel'],
@@ -314,8 +316,8 @@ ${lawListForPrompt()}` : `Jurisdiction: not Kazakhstan. Set every lawRefId to ""
 Tasks:
 1. summary: contractType (rent|job|loan|other), a short title, a one-sentence overview, parties, money (all amounts and fees), key dates, term and renewal. deadlineISO = YYYY-MM-DD of the most important upcoming deadline (opt-out, payment, notice) or "". deadlineLabel = what that deadline is, or "".
 2. flags: every clause that can cost the user money, freedom or rights: hidden fees, deposits, penalties, auto-renewal, one-sided changes, termination traps, unpaid overtime, salary delays, deductions, non-competes, data sharing, vague terms. Order from highest risk. For each: risk, a 3-7 word title, a 1-2 sentence explanation of the real-life consequence, the verbatim quote, lawRefId and lawStatus, and whatToSay: a polite 2-3 sentence message the user can send to the other side to fix it.
-3. missing: 2-4 protections that should be in this kind of contract but are absent (e.g. deposit return deadline, inventory list, salary date, effective annual rate). For each: title, why (1 sentence), a short suggestedClause, lawRefId or "".
-If the document is not a contract, return empty flags and missing and say so in summary.overview.
+3. missing: up to 4 protections (empty array if none) that should be in this kind of contract but are absent (e.g. deposit return deadline, inventory list, salary date, effective annual rate). For each: title, why (1 sentence), a short suggestedClause, lawRefId or "".
+Set isContract to true only for a readable contract. Otherwise set it to false, return empty flags and missing and say so in summary.overview.
 This is information, not legal advice.`;
 }
 
@@ -373,7 +375,8 @@ app.post('/api/analyze', aiRateLimit, upload.array('files', 8), async (req, res)
   try {
     const lang = LANGS[req.body?.lang] ? req.body.lang : 'en';
     const jurisdiction = req.body?.jurisdiction === 'OTHER' ? 'OTHER' : 'KZ';
-    const text = String(req.body?.text || '').trim().slice(0, 60000);
+    const text = String(req.body?.text || '').replace(/\r\n?/g, '\n').trim();
+    if (!files.length && text.length > TEXT_LIMIT) throw httpError(413, 'text_too_long');
     const parts = [];
 
     if (files.length) {
@@ -392,7 +395,9 @@ app.post('/api/analyze', aiRateLimit, upload.array('files', 8), async (req, res)
     }
 
     const raw = await callModel(systemPrompt(lang, jurisdiction), parts, ANALYSIS_SCHEMA);
+    if (raw?.isContract !== true) throw httpError(422, 'unreadable');
     const analysis = sanitizeAnalysis(raw, jurisdiction);
+    if (!files.length) analysis.flags = groundFlags(text, analysis.flags);
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     res.json({ ...analysis, jurisdiction, lang, qaToken: saveQaSession(parts, lang) });
@@ -461,6 +466,7 @@ if (fs.existsSync(DIST_DIR)) {
 }
 
 app.use((err, _req, res, _next) => {
+  if (err?.code === 'LIMIT_FIELD_VALUE') return res.status(413).json({ error: 'text_too_long' });
   if (err?.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'file_too_large' });
   if (err?.code === 'LIMIT_FILE_COUNT' || err?.code === 'LIMIT_UNEXPECTED_FILE') return res.status(400).json({ error: 'too_many_files' });
   if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'file_too_large' });

@@ -1,3 +1,4 @@
+import { TEXT_LIMIT } from '../../shared/evidence.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
 import { useRouter } from '../lib/router.jsx';
@@ -24,6 +25,8 @@ function Input({ onResult, onSample, history, setHistory }) {
   const [jurisdiction, setJurisdiction] = useState('KZ');
   const [error, setError] = useState('');
   const [errorDetail, setErrorDetail] = useState('');
+  const [remember, setRemember] = useState(false);
+  const tooLong = tab === 'text' && text.trim().length > TEXT_LIMIT;
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
@@ -49,6 +52,7 @@ function Input({ onResult, onSample, history, setHistory }) {
     const useFiles = tab === 'file' ? files : [];
     const useText = tab === 'text' ? text.trim() : '';
     if (!useFiles.length && useText.length < 40) { setError(t('err.no_input')); return; }
+    if (tooLong) return;
     setBusy(true);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
@@ -67,7 +71,7 @@ function Input({ onResult, onSample, history, setHistory }) {
       }
       const analysis = { ...data, sourceText: useText || '' };
       const label = useFiles.length ? useFiles[0].name + (useFiles.length > 1 ? ` +${useFiles.length - 1}` : '') : (analysis.summary.title || 'Text');
-      setHistory(saveToHistory(analysis, label));
+      if (remember) setHistory(saveToHistory(analysis, label));
       onResult({ analysis });
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -112,8 +116,8 @@ function Input({ onResult, onSample, history, setHistory }) {
             </div>
           ) : (
             <div className="paste">
-              <textarea value={text} onChange={e => setText(e.target.value)} placeholder={t('scan.paste.ph')} rows={12} />
-              <span className="paste-count mono">{text.length.toLocaleString()} {t('scan.chars')}</span>
+              <textarea aria-label={t('scan.tab.text')} aria-invalid={tooLong} value={text} onChange={e => setText(e.target.value)} placeholder={t('scan.paste.ph')} rows={12} />
+              <span className="paste-count mono">{text.trim().length.toLocaleString()} / {TEXT_LIMIT.toLocaleString()} {t('scan.chars')}</span>
             </div>
           )}
 
@@ -140,6 +144,11 @@ function Input({ onResult, onSample, history, setHistory }) {
             </div>
           </div>
 
+          <label className="remember small">
+            <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
+            {t('scan.remember')}
+          </label>
+          {tooLong && <p className="error" role="alert">{t('err.text_too_long')}</p>}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -148,7 +157,7 @@ function Input({ onResult, onSample, history, setHistory }) {
           )}
 
           <div className="scan-go">
-            <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy}>{t('scan.go')}</button>
+            <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy || tooLong}>{t('scan.go')}</button>
             <span className="muted small">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
               {t('scan.privacy')}

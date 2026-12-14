@@ -1,3 +1,4 @@
+import { matchQuotes } from '../../shared/evidence.js';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
 import LawChip from '../components/LawChip.jsx';
@@ -25,12 +26,8 @@ function useCopy() {
 
 // Split source text into plain and highlighted segments by flag quotes.
 function segmentText(text, flags) {
-  const hits = [];
-  flags.forEach((f, i) => {
-    if (!f.quote || f.quote.length < 8) return;
-    const at = text.indexOf(f.quote);
-    if (at >= 0) hits.push({ start: at, end: at + f.quote.length, i, risk: f.risk });
-  });
+  const matches = matchQuotes(text, flags);
+  const hits = matches.flatMap((hit, i) => hit ? [{ ...hit, i, risk: flags[i].risk }] : []);
   hits.sort((a, b) => a.start - b.start);
   const segs = [];
   let pos = 0;
@@ -41,7 +38,7 @@ function segmentText(text, flags) {
     pos = h.end;
   }
   if (pos < text.length) segs.push({ text: text.slice(pos) });
-  return { segs, found: new Set(hits.map(h => h.i)) };
+  return { segs, matches, found: new Set(segs.map(h => h.i)) };
 }
 
 function Verdict({ a }) {
@@ -49,7 +46,8 @@ function Verdict({ a }) {
   const counts = { high: 0, medium: 0, low: 0 };
   a.flags.forEach(f => { counts[f.risk] += 1; });
   const viol = a.flags.filter(f => f.lawStatus === 'violates').length;
-  const level = counts.high ? 'high' : a.flags.length ? 'medium' : 'low';
+  const issues = a.flags.length + (a.missing?.length || 0);
+  const level = counts.high ? 'high' : issues ? 'medium' : 'low';
   const total = a.flags.length || 1;
   return (
     <section className={`verdict is-${level}`}>
@@ -67,8 +65,8 @@ function Verdict({ a }) {
           </>
         ) : (
           <>
-            <span className="verdict-num">{a.flags.length}</span>
-            <span className="verdict-numlabel">{a.flags.length ? t('res.issues') : t('res.noIssues')}</span>
+            <span className="verdict-num">{issues}</span>
+            <span className="verdict-numlabel">{issues ? t('res.issues') : t('res.noIssues')}</span>
           </>
         )}
         <div className="meter" aria-hidden="true">
@@ -109,7 +107,7 @@ function Ledger({ a }) {
   );
 }
 
-function FlagCard({ f, i, found, onJump, copied, copy }) {
+function FlagCard({ f, i, matched, found, onJump, copied, copy }) {
   const { t } = useI18n();
   return (
     <article className={`flag is-${f.risk}`} id={`flag-${i}`} data-reveal>
@@ -119,10 +117,11 @@ function FlagCard({ f, i, found, onJump, copied, copy }) {
       </header>
       <h3 className="flag-title">{f.title}</h3>
       <p className="flag-expl">{f.explanation}</p>
-      {f.quote && (
+      {matched === false && <p className="unmatched">{t('res.unmatched')}</p>}
+      {f.quote && matched !== false && (
         <figure className="quote">
           <figcaption className="quote-cap">
-            {t('res.quote')}
+            {matched ? t('res.quote') : t('res.fileQuote')}
             {found && (
               <button type="button" className="textbtn quote-jump" onClick={() => onJump(i)}>{t('res.show')} ↘</button>
             )}
@@ -229,7 +228,7 @@ export default function Results({ analysis: a, onBack }) {
   const [copied, copy] = useCopy();
   const docRef = useRef(null);
   const root = useRef(null);
-  const { segs, found } = useMemo(() => (a.sourceText ? segmentText(a.sourceText, a.flags) : { segs: [], found: new Set() }), [a]);
+  const { segs, found, matches } = useMemo(() => (a.sourceText ? segmentText(a.sourceText, a.flags) : { segs: [], found: new Set() }), [a]);
   const labelLang = a.lang || lang;
 
   useLayoutEffect(() => {
@@ -288,10 +287,16 @@ export default function Results({ analysis: a, onBack }) {
 
       <div className={`res-body ${segs.length ? 'has-doc' : ''}`}>
         <div className="res-col">
-          <h2 className="h3 block-h">{t('res.flags')}</h2>
+          {a.flags.length > 0 && <h2 className="h3 block-h">{t('res.flags')}</h2>}
+          {matches && a.flags.length > 0 && (
+            <div className="evidence">
+              <strong className="mono">{matches.filter(Boolean).length} / {matches.length}</strong>
+              <span>{t('res.evidence')}</span>
+            </div>
+          )}
           <div className="flags">
             {a.flags.map((f, i) => (
-              <FlagCard key={i} f={f} i={i} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
+              <FlagCard key={i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
             ))}
           </div>
           <Missing a={a} />

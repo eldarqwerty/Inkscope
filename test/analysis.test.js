@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { SAMPLE_ORDER, sampleAnalysis } from '../src/samples.js';
+import { groundFlags, TEXT_LIMIT } from '../shared/evidence.js';
+
+test('all demo quotes are exact source excerpts in all languages', () => {
+  for (const lang of ['ru', 'kk', 'en']) {
+    for (const id of SAMPLE_ORDER) {
+      const { sourceText, flags } = sampleAnalysis(id, lang);
+      assert.deepEqual(groundFlags(sourceText, flags), flags);
+    }
+  }
+});
+
+test('API checks source evidence before returning the report', async t => {
+  process.env.VERCEL = '1';
+  process.env.GEMINI_API_KEY = 'test-only';
+  process.env.GEMINI_MODEL = 'gemini-test';
+  const { default: app } = await import('../server/index.js');
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const request = globalThis.fetch;
+  const analyze = text => {
+    const body = new FormData();
+    body.append('text', text);
+    return request(`http://127.0.0.1:${server.address().port}/api/analyze`, { method: 'POST', body });
+  };
+  const flag = { title: 'Срок', risk: 'high', lawRefId: 'LC-36', lawStatus: 'violates' };
+  const reply = { isContract: true, summary: { overview: 'Тест' }, flags: [
+    { ...flag, quote: 'Срок составляет 3 месяца' },
+    { ...flag, quote: 'Срок составляет 6 месяцев' }
+  ] };
+  const model = t.mock.method(globalThis, 'fetch', async () => Response.json({
+    candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(reply) }] }, finishReason: 'STOP' }]
+  }));
+  const over = await analyze('а'.repeat(TEXT_LIMIT + 1));
+  assert.equal(over.status, 413);
+  assert.equal((await over.json()).error, 'text_too_long');
+  assert.equal(model.mock.callCount(), 0);
+  const source = 'Трудовой договор. Срок  составляет\n3 месяца.';
+  const res = await analyze(source.padStart(TEXT_LIMIT, 'а'));
+  assert.equal(res.status, 200);
+  const { flags } = await res.json();
+  assert.equal(flags[0].quote, 'Срок  составляет\n3 месяца');
+  assert.equal(flags[0].lawStatus, 'violates');
+  assert.equal(flags[1].quote, '');
+  assert.equal(flags[1].lawStatus, 'unclear');
+  reply.isContract = false;
+  const other = await analyze(source);
+  assert.equal(other.status, 422);
+  assert.equal((await other.json()).error, 'unreadable');
+});
