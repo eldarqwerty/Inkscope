@@ -89,3 +89,12 @@ export function warmUp() {
   if (STATIC) return;
   fetch(`${API}/api/health`, { cache: 'no-store' }).catch(() => {});
 }
+
+export async function extractLease(description, signal) {
+  if (STATIC) throw staticError();
+  return parse(await fetch(`${API}/api/lease`, {
+    method: 'POST', signal,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ description }),
+  }));
+}

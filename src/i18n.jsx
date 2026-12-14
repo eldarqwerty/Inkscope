@@ -6,6 +6,7 @@ const N = Object.keys(LAW_REFS).length;
 
 const STR = {
   en: {
+    'nav.create': 'Create a lease',
     'nav.how': 'How it works',
     'nav.law': 'The law base',
     'nav.privacy': 'Privacy',
@@ -228,6 +229,7 @@ const STR = {
   },
 
   ru: {
+    'nav.create': 'Создать договор',
     'nav.how': 'Как это работает',
     'nav.law': 'База законов',
     'nav.privacy': 'Приватность',
@@ -450,6 +452,7 @@ const STR = {
   },
 
   kk: {
+    'nav.create': 'Шарт жасау',
     'nav.how': 'Қалай жұмыс істейді',
     'nav.law': 'Заң базасы',
     'nav.privacy': 'Құпиялылық',

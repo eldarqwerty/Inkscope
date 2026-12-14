@@ -6,6 +6,7 @@ const PAID = import.meta.env.VITE_AI_TIER === 'paid';
 
 const CONTENT = {
   en: [
+    ['Lease builder', 'Filling the form from a description sends that description to Google Gemini. Leave personal details out. Other fields and the editable draft are processed in your browser.'],
     ['What we receive', 'The file or text you send to check, plus the explanation language and the law (Kazakhstan or other). We do not ask for your name, phone, email or IIN, and there is no account.'],
     ['What happens to your file', 'Our server processes the content in memory and keeps it temporarily for questions. We do not write it to disk or a database.'],
     ['Who else sees it', PAID
@@ -17,6 +18,7 @@ const CONTENT = {
     ['Not legal advice', 'inkscope gives information to help you understand a contract. It is not a lawyer and can make mistakes. For a dispute or an important decision, consult a lawyer.'],
   ],
   ru: [
+    ['Конструктор договора', 'В режиме заполнения по описанию текст запроса отправляется в Google Gemini. Не включай личные данные в запрос. Остальные поля и редактируемый документ обрабатываются в браузере.'],
     ['Что мы получаем', 'Файл или текст, который ты отправляешь на проверку, язык объяснения и выбор закона (Казахстан или другой). Мы не спрашиваем имя, телефон, почту или ИИН, аккаунта нет.'],
     ['Что происходит с файлом', 'Сервер обрабатывает содержимое в памяти и временно оставляет его для вопросов. На диск и в базу данных мы его не записываем.'],
     ['Кто ещё его видит', PAID
@@ -28,6 +30,7 @@ const CONTENT = {
     ['Не юридическая консультация', 'inkscope даёт информацию, чтобы помочь понять договор. Это не юрист, и он может ошибаться. При споре или важном решении обратись к юристу.'],
   ],
   kk: [
+    ['Шарт құрастыру', 'Сипаттама бойынша толтырғанда сұрау мәтіні Google Gemini-ге жіберіледі. Жеке деректерді жазбаңыз. Басқа өрістер және құжат жобасы браузерде өңделеді.'],
     ['Біз не аламыз', 'Тексеруге жіберген файлыңызды немесе мәтініңізді, түсіндіру тілін және заң таңдауын (Қазақстан не басқа). Аты-жөніңізді, телефоныңызды, поштаңызды немесе ЖСН-ді сұрамаймыз, аккаунт жоқ.'],
     ['Файлмен не болады', 'Сервер мазмұнды жадта өңдеп, сұрақтар үшін уақытша сақтайды. Дискіге немесе дерекқорға жазбаймыз.'],
     ['Оны тағы кім көреді', PAID

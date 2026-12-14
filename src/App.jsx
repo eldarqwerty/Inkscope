@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import Nav from './components/Nav.jsx';
 import Footer from './components/Footer.jsx';
 import Landing from './pages/Landing.jsx';
+import Create from './pages/Create.jsx';
 import Scan from './pages/Scan.jsx';
 import Privacy from './pages/Privacy.jsx';
 import { useRouter } from './lib/router.jsx';
@@ -15,6 +16,7 @@ import { scrollTop, ScrollTrigger } from './lib/motion.js';
 
 const TITLES = {
   '/': 'inkscope — know what you\'re signing',
+  '/create': 'Create a lease — inkscope',
   '/scan': 'Check a contract — inkscope',
   '/privacy': 'Privacy — inkscope',
 };
@@ -30,6 +32,7 @@ export default function App() {
 
   let page = <Landing />;
   if (path.startsWith('/scan')) page = <Scan />;
+  else if (path === '/create') page = <Create />;
   else if (path.startsWith('/privacy')) page = <Privacy />;
 
   return (

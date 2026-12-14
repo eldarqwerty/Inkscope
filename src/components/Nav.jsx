@@ -46,6 +46,7 @@ export default function Nav() {
         <nav className="nav-links" aria-label="Main">
           <a href={toHref("/#how")} onClick={goSection('how')}>{t('nav.how')}</a>
           <a href={toHref("/#law")} onClick={goSection('law')}>{t('nav.law')}</a>
+          <Link to="/create">{t('nav.create')}</Link>
           <Link to="/privacy">{t('nav.privacy')}</Link>
         </nav>
         <div className="nav-right">
