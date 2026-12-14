@@ -175,7 +175,8 @@ h1, h2, h3 { margin: 0; font-weight: inherit; }
 .nav-links { display: flex; gap: 26px; margin-left: 12px; }
 .nav-links a { text-decoration: none; font-size: 0.95rem; font-weight: 500; color: var(--ink-2); position: relative; }
 .nav-links a::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 2px; background: var(--brand); transform: scaleX(0); transform-origin: right; transition: transform 0.35s var(--ease); }
-.nav-links a:hover::after { transform: scaleX(1); transform-origin: left; }
+.nav-links a[aria-current]::after { height:3px; border-radius:3px; background:var(--gold); }
+.nav-links a:is(:hover,:focus-visible,[aria-current])::after { transform: scaleX(1); transform-origin: left; }
 .nav-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
 
 .langswitch { display: inline-flex; padding: 3px; border-radius: 999px; border: 1.5px solid var(--rule-2); background: var(--card); }

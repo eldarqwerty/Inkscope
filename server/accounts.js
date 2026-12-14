@@ -8,6 +8,11 @@ const admin = url && key ? createClient(url, key, {
 
 const month = () => new Date().toISOString().slice(0, 7);
 
+// Only the server-verified Supabase user ID can confer founder access.
+export function isFounder(userId, ids = process.env.FOUNDER_USER_IDS || '') {
+  return Boolean(userId) && ids.split(',').some(id => id.trim() === userId);
+}
+
 async function member(req) {
   if (!admin || !req.headers.authorization?.startsWith('Bearer ')) return null;
   const { data, error } = await admin.auth.getUser(req.headers.authorization.slice(7));
@@ -33,7 +38,7 @@ export async function account(req, res) {
     admin.from('plan_interest').select('plan').eq('user_id', user_id).maybeSingle(),
   ]);
   if (usage.error || interest.error) return res.sendStatus(503);
-  res.json({ usage: usage.data, interest: interest.data?.plan || null });
+  res.json({ role: isFounder(user_id) ? 'founder' : 'member', usage: usage.data, interest: interest.data?.plan || null });
 }
 
 // Successful operations only. No document text, file names or questions in analytics.
@@ -41,6 +46,7 @@ export async function countUsage(req, res, next) {
   if (admin && req.headers.authorization) {
     const uid = await member(req);
     if (!uid) return res.status(401).json({ error: 'account' });
+    res.locals.founder = isFounder(uid);
     const metric = { '/api/analyze':'scans', '/api/ask':'questions', '/api/lease':'drafts' }[req.path];
     req.record = async () => {
       try {

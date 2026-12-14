@@ -38,11 +38,20 @@ const plans = [
 ];
 const metrics = ['scans','drafts','questions'];
 
+function FounderBadge() {
+  const l = useLabels();
+  return <div className="founder">
+    <strong>Founder · ∞</strong>
+    <span>{l('', 'Безлимитные проверки, вопросы и заполнение с ИИ', 'Unlimited checks, questions and AI form fills', 'Шектеусіз тексерулер, сұрақтар және ЖИ арқылы толтыру')}</span>
+  </div>;
+}
+
 export function Pricing() {
   const l = useLabels();
   const { t } = useI18n();
   const { profile, set, notify, message } = useAccount();
   function interest(plan) {
+    if (profile?.role === 'founder') return <span className="tag">Founder · ∞</span>;
     if (!profile) return <span className="tag">{l('later')}</span>;
     const chosen = profile.interest === plan;
     return <button className="textbtn" onClick={async () => {
@@ -52,6 +61,7 @@ export function Pricing() {
   }
   return <main className="page"><div className="wrap suite">
     <header className="page-head"><p className="kicker">{l('free')}</p><h1 className="h1">{l('pricing')}</h1><p className="lead">{l('beta')}</p></header>
+    {profile?.role === 'founder' && <FounderBadge />}
     <div className="plans">{plans.map(([name,...limits],i) => <section className={'panel card plan '+(i===0?'active-plan':'')} key={name}>
       <h2 className="h3">{name}</h2>
       <div><strong className="price">{prices[name.toLowerCase()].toLocaleString('ru-RU')} ₸</strong> / {l('month')}</div>
@@ -108,6 +118,7 @@ export default function Account() {
     : <DocumentEditor initial={open.text} id={open.id} onBack={() => { update(savedDrafts()); show(null); }} />}</div></main>;
   return <main className="page"><div className="wrap suite">
     <header className="page-head"><p className="kicker">{l('free')}</p><h1 className="h1">{l('account')}</h1></header>
+    {profile?.role === 'founder' && <FounderBadge />}
     <div className="duo">
       <section className="panel card">
         <h2 className="h3">{user?.email || l('guest')}</h2>
@@ -125,7 +136,7 @@ export default function Account() {
         <div className="actions"><Link to="/privacy">{t('nav.privacy')}</Link><Link to="/terms">{l('terms')}</Link></div>
       </section>
       <section className="panel card"><h2 className="h3">{l('stats')}</h2>
-        <dl>{metrics.map(k => <div className="pair" key={k}><dt>{l(k)}</dt><dd className="mono">{usage[k] ?? (user && !profile ? '—' : 0)}</dd></div>)}</dl>
+        <dl>{metrics.map(k => <div className="pair" key={k}><dt>{l(k)}</dt><dd className="mono">{usage[k] ?? (user && !profile ? '—' : 0)}{profile?.role === 'founder' && ' / ∞'}</dd></div>)}</dl>
         <Link to="/pricing">{l('pricing')} →</Link>
       </section>
     </div>

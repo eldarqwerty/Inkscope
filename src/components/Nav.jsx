@@ -31,13 +31,28 @@ export default function Nav() {
   }, [expanded]);
   const { path, navigate } = useRouter();
   const [scrolled, setScrolled] = useState(false);
+  const [section, setSection] = useState('');
   useEffect(() => {
-    const on = () => setScrolled(window.scrollY > 8);
+    const sections = path === '/' ? ['how', 'law'].map(id => document.getElementById(id)).filter(Boolean) : [];
+    const on = () => {
+      setScrolled(window.scrollY > 8);
+      const line = Math.min(innerHeight * .35, 200);
+      const current = sections.find(el => {
+        const rect = el.getBoundingClientRect();
+        return rect.top <= line && rect.bottom > line;
+      });
+      setSection(current?.id || '');
+    };
     on();
-    window.addEventListener('scroll', on, { passive: true });
-    return () => window.removeEventListener('scroll', on);
-  }, []);
+    window.addEventListener('scroll', on, { passive:true });
+    window.addEventListener('resize', on);
+    return () => {
+      window.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
+    };
+  }, [path]);
 
+  const current = to => path === to ? 'page' : undefined;
   const goSection = id => e => {
     e.preventDefault();
     if (path !== '/') {
@@ -54,11 +69,11 @@ export default function Nav() {
           <span className="brand-word">inkscope</span>
         </Link>
         <nav className="nav-links" aria-label="Main">
-          <a href={toHref("/#how")} onClick={goSection('how')}>{t('nav.how')}</a>
-          <a href={toHref("/#law")} onClick={goSection('law')}>{t('nav.law')}</a>
-          <Link to="/create">{t('nav.create')}</Link>
-          <Link to="/pricing">{l('pricing')}</Link>
-          <Link to="/account">{l('account')}</Link>
+          <a href={toHref("/#how")} aria-current={section === 'how' ? 'location' : undefined} onClick={goSection('how')}>{t('nav.how')}</a>
+          <a href={toHref("/#law")} aria-current={section === 'law' ? 'location' : undefined} onClick={goSection('law')}>{t('nav.law')}</a>
+          <Link aria-current={path === '/templates' ? 'location' : current('/create')} to="/create">{t('nav.create')}</Link>
+          <Link aria-current={current('/pricing')} to="/pricing">{l('pricing')}</Link>
+          <Link aria-current={current('/account')} to="/account">{l('account')}</Link>
         </nav>
         <div className="nav-right">
           <LangSwitch />
@@ -66,16 +81,14 @@ export default function Nav() {
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d={expanded ? 'M4 4l12 12M4 16L16 4' : 'M2 5h16M2 10h16M2 15h16'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
           </button>
           {expanded && <nav id="all-links" className="card menu-pop">
-            <Link to="/account">{l('account')} ↗</Link>
-            <Link to="/scan">{t('nav.cta')}</Link>
-            <Link to="/create">{t('nav.create')}</Link>
-            {['templates','compare','pricing'].map(key => <Link key={key} to={'/'+key}>{l(key)}</Link>)}
-            <Link to="/privacy">{t('nav.privacy')}</Link>
-            <Link to="/terms">{l('terms')}</Link>
+            <Link aria-current={current('/account')} to="/account">{l('account')} ↗</Link>
+            <Link aria-current={current('/scan')} to="/scan">{t('nav.cta')}</Link>
+            <Link aria-current={current('/create')} to="/create">{t('nav.create')}</Link>
+            {['templates','compare','pricing'].map(key => <Link key={key} aria-current={current('/'+key)} to={'/'+key}>{l(key)}</Link>)}
+            <Link aria-current={current('/privacy')} to="/privacy">{t('nav.privacy')}</Link>
+            <Link aria-current={current('/terms')} to="/terms">{l('terms')}</Link>
           </nav>}
-          {path !== '/scan' && (
-            <Link to="/scan" className="btn btn-ink btn-sm nav-cta">{t('nav.cta')}</Link>
-          )}
+          <Link aria-current={current('/scan')} to="/scan" className="btn btn-ink btn-sm nav-cta">{t('nav.cta')}</Link>
         </div>
       </div>
     </header>

@@ -64,6 +64,7 @@ const upload = multer({
 // ---------- Simple per-IP rate limit for AI calls ----------
 const rateBuckets = new Map();
 function aiRateLimit(req, res, next) {
+  if (res.locals.founder) return next();
   const key = req.ip || 'local';
   const now = Date.now();
   const windowMs = 15 * 60 * 1000;
@@ -259,7 +260,7 @@ async function callModel(systemInstruction, parts, schema) {
 
 // Only the short description is sent for extraction. No Q&A session is created.
 app.post('/api/account', aiRateLimit, account);
-app.post('/api/lease', aiRateLimit, countUsage, async (req, res) => {
+app.post('/api/lease', countUsage, aiRateLimit, async (req, res) => {
   const input = req.body?.description;
   if (typeof input !== 'string' || !input.trim() || input.length > 1500) {
     return res.status(400).json({ error: 'invalid_description' });
@@ -412,7 +413,7 @@ function sanitizeAnalysis(raw, jurisdiction) {
   };
 }
 
-app.post('/api/analyze', aiRateLimit, countUsage, upload.array('files', 8), async (req, res) => {
+app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), async (req, res) => {
   const files = req.files || [];
   try {
     const lang = LANGS[req.body?.lang] ? req.body.lang : 'en';
@@ -462,7 +463,7 @@ const QA_SCHEMA = {
   properties: { answer: { type: Type.STRING }, quote: { type: Type.STRING } },
 };
 
-app.post('/api/ask', aiRateLimit, countUsage, async (req, res) => {
+app.post('/api/ask', countUsage, aiRateLimit, async (req, res) => {
   try {
     const question = redact(String(req.body?.question || '').trim().slice(0, 500));
     if (question.length < 3) throw httpError(400, 'no_question');

@@ -50,3 +50,21 @@ test('formatting alone does not create a changed KZT amount', async () => {
   const { changedAmounts } = await import('../shared/rules.js');
   assert.deepEqual(changedAmounts('100 000 ₸ и 1200 тенге','100000 KZT + 1 350,50 теңге'),[[1200],[1350.5]]);
 });
+
+test('pricing uses the same tenge amounts for the page and test forms', async () => {
+  const { prices } = await import('../shared/plans.js');
+  assert.deepEqual(prices, { free:0, pro:5000, business:10000, single:490 });
+  for (const plan of ['pro','business']) {
+    const { fields } = testPaymentForm({ merchantId:'test', signingKey:'fixture', plan });
+    assert.equal(fields.pg_amount, String(prices[plan]));
+  }
+});
+
+test('founder membership requires an exact configured user ID', async () => {
+  const { isFounder } = await import('../server/accounts.js');
+  assert.equal(isFounder(null, ''), false);
+  assert.equal(isFounder('first', ''), false);
+  assert.equal(isFounder('first', 'first, second'), true);
+  assert.equal(isFounder('second', 'first, second'), true);
+  assert.equal(isFounder('other', 'first, second'), false);
+});
