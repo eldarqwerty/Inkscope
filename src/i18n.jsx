@@ -19,10 +19,6 @@ const STR = {
     'hero.cta': 'Check my contract',
     'hero.cta2': 'See a sample',
     'hero.micro': "Free · No sign-up · KZ / RU / EN",
-    'hero.note1': 'Penalty 1%/day. The law caps it at 0.5%',
-    'hero.note2': 'Banned fee on a personal microloan',
-    'hero.note3': 'Early repayment must be free',
-    'hero.stamp': 'Don\'t sign',
 
     'traps.kicker': 'The problem',
     'traps.h2': 'Your first contracts are where the traps are.',
@@ -238,10 +234,6 @@ const STR = {
     'hero.cta': 'Проверить договор',
     'hero.cta2': 'Посмотреть пример',
     'hero.micro': "Бесплатно · Без регистрации · KZ / RU / EN",
-    'hero.note1': 'Неустойка 1% в день. Закон: не больше 0,5%',
-    'hero.note2': 'Запрещённый сбор по микрокредиту',
-    'hero.note3': 'Досрочное погашение — бесплатно',
-    'hero.stamp': 'Не подписывай',
 
     'traps.kicker': 'Проблема',
     'traps.h2': 'Ловушки — в первых договорах.',
@@ -457,10 +449,6 @@ const STR = {
     'hero.cta': 'Шартымды тексеру',
     'hero.cta2': 'Мысалды көру',
     'hero.micro': "Тегін · Тіркелусіз · KZ / RU / EN",
-    'hero.note1': 'Айып күніне 1%. Заң бойынша 0,5%-дан аспайды',
-    'hero.note2': 'Микрокредит бойынша тыйым салынған алым',
-    'hero.note3': 'Мерзімінен бұрын өтеу — тегін',
-    'hero.stamp': 'Қол қойма',
 
     'traps.kicker': 'Мәселе',
     'traps.h2': 'Тұзақтар — алғашқы шарттарда.',

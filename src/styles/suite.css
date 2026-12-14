@@ -54,3 +54,26 @@
 .nav-cta[aria-current] { box-shadow:0 4px 0 var(--gold); }
 .founder { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:16px 20px; color:var(--ink); background:var(--accent-soft); border-radius:var(--r); font-size:.95rem; }
 .founder strong { padding:4px 14px; border-radius:99px; background:var(--ink); color:var(--gold); }
+
+.quick-open { display:grid; place-items:center; color:var(--ink); background:transparent; border:none; padding:0; width:34px; height:38px; border-radius:50%; cursor:pointer; }
+.quick-open:hover { background:var(--accent-soft); }
+body:has(.quick[open]) { overflow:hidden; }
+.quick { padding:0; width:min(92vw,600px); max-height:86dvh; border:1px solid var(--rule); border-radius:22px; background:var(--card); color:var(--ink); box-shadow:0 24px 90px #1012183d; }
+.quick[open] { display:flex; flex-direction:column; animation:ink-arrive .18s var(--ease); }
+.quick::backdrop { background:#11131866; backdrop-filter:blur(4px); }
+.quick-line,.quick-foot { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:14px 20px; }
+.quick-line { border-bottom:1px solid var(--rule); }
+.quick-line:focus-within { border-color:var(--gold); }
+.quick-line input { border:none; outline:none; padding:6px 0; flex:1; min-width:0; font-size:1rem; }
+.quick-list { overflow:auto; overscroll-behavior:contain; padding:10px 14px 16px; max-height:54dvh; }
+.quick-list h2 { text-transform:uppercase; font-size:.74rem; color:var(--muted); margin:14px 12px 6px; letter-spacing:.05em; }
+.quick-list a { display:flex; justify-content:space-between; align-items:center; gap:14px; border-radius:10px; text-decoration:none; padding:10px 12px; font-size:1rem; }
+.quick-list a:hover,.quick-list a:focus-visible { background:var(--accent-soft); }
+.quick-list small { display:block; color:var(--muted); font-size:.8rem; }
+.quick-list p { padding:18px; }
+.quick-foot { background:var(--paper); color:var(--muted); font-size:.75rem; }
+@media (min-width:1101px) {
+  .nav .nav-links { gap:16px; margin-left:0; }
+  .nav .nav-inner, .nav .nav-right { gap:10px; }
+}
+@media(max-width:540px) { .quick-open { width:26px; } }

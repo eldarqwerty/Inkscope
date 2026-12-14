@@ -1,3 +1,4 @@
+import QuickSearch from "./QuickSearch.jsx";
 import { useLabels } from '../lib/labels.js';
 import { useEffect, useState } from 'react';
 import Logo from './Logo.jsx';
@@ -77,6 +78,7 @@ export default function Nav() {
         </nav>
         <div className="nav-right">
           <LangSwitch />
+          <QuickSearch />
           <button type="button" className="menu-trigger" aria-label={l('menu')} aria-expanded={expanded} aria-controls="all-links" onClick={() => toggle(!expanded)}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d={expanded ? 'M4 4l12 12M4 16L16 4' : 'M2 5h16M2 10h16M2 15h16'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
           </button>

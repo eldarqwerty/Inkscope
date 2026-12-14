@@ -48,7 +48,6 @@ function Hero() {
           <div className="hero-ctas hero-fade">
             <Link to="/scan" className="btn btn-ink btn-lg">{t('hero.cta')} <Arrow /></Link>
             <Link to="/create" className="btn btn-ghost btn-lg">{t('nav.create')}</Link>
-            <Link to="/scan?sample=loan" className="textbtn">{t('hero.cta2')} ↗</Link>
           </div>
           <p className="hero-micro hero-fade">{t('hero.micro')}</p>
         </div>
