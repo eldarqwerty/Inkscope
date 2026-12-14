@@ -56,7 +56,7 @@ function Input({ onResult, onSample, history, setHistory }) {
     setBusy(true);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    onResult({ loading: { files: useFiles, text: useText, cancel: () => { ctrl.abort(); setBusy(false); onResult({}); } } });
+    onResult({ loading: { files: useFiles, jurisdiction, cancel: () => { ctrl.abort(); setBusy(false); onResult({}); } } });
     try {
       // Google's "high demand" errors and slow answers are usually gone a few seconds later:
       // retry once quietly while the progress screen keeps running.
@@ -238,7 +238,7 @@ export default function Scan() {
   return (
     <main className="page scan-page">
       <div className="wrap">
-        {state.loading && <Analyzing files={state.loading.files} text={state.loading.text} onCancel={state.loading.cancel} />}
+        {state.loading && <Analyzing files={state.loading.files} jurisdiction={state.loading.jurisdiction} onCancel={state.loading.cancel} />}
         <div hidden={Boolean(state.loading)}>
         <header className="page-head">
           <h1 className="h1">{t('scan.h1')}</h1>

@@ -38,10 +38,10 @@ export default function App() {
   return (
     <>
       <Nav />
-      {HOLIDAY && <Garland className="top-garland" />}
+      {HOLIDAY && path === '/' && <Garland className="top-garland" />}
       {page}
       <Footer />
-      {HOLIDAY && <Snow color="92, 136, 196" />}
+      {HOLIDAY && path === '/' && <Snow color="92, 136, 196" />}
     </>
   );
 }

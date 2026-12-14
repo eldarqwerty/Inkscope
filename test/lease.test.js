@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { leaseDocument, leaseTerms, leaseReady } from '../shared/lease.js';
+import { leaseBlocks, leaseDocument, leaseTerms, leaseReady } from '../shared/lease.js';
 
 const data = { start:'2027-01-01', end:'2027-11-30', rent:'180000', deposit:'0', utilities:'included', day:'5' };
 
@@ -43,4 +43,14 @@ test('API returns only typed fields and rejects oversized requests before genera
   assert.equal((await post('а'.repeat(1501))).status, 400);
   assert.equal(model.mock.callCount(), 0);
   assert.deepEqual(await (await post('Условия найма')).json(), data);
+});
+
+test('live preview leaves unsupported terms blank and matches the completed draft', () => {
+  const partial = leaseBlocks({ rent: '0', start: 'invalid' }).map(b => b.text).join('\n');
+  assert.match(partial, /_____ тенге/);
+  assert.doesNotMatch(partial, /NaN|undefined|invalid|не предусмотрен|отдельно оплачивает/);
+  const filled = { ...data, owner: 'Тест', deposit: '5000', pets: 'yes', extra: 'Два ключа' };
+  const preview = leaseBlocks(filled).map(b => b.text).join('\n\n');
+  assert.equal(preview, leaseDocument(filled));
+  assert.match(preview, /180.000 тенге/);
 });

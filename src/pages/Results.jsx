@@ -107,10 +107,10 @@ function Ledger({ a }) {
   );
 }
 
-function FlagCard({ f, i, matched, found, onJump, copied, copy }) {
+function FlagCard({ f, i, selected, matched, found, onJump, copied, copy }) {
   const { t } = useI18n();
   return (
-    <article className={`flag is-${f.risk}`} id={`flag-${i}`} data-reveal>
+    <article tabIndex={-1} className={`flag is-${f.risk}${selected ? " is-selected" : ""}`} id={`flag-${i}`} data-reveal>
       <header className="flag-head">
         <span className={`pill pill-${f.risk}`}>{t(`res.${f.risk}`)}</span>
         <span className="flag-n mono">{String(i + 1).padStart(2, '0')}</span>
@@ -226,6 +226,7 @@ function Ask({ a }) {
 export default function Results({ analysis: a, onBack }) {
   const { t, lang } = useI18n();
   const [copied, copy] = useCopy();
+  const [selected, select] = useState(null);
   const docRef = useRef(null);
   const root = useRef(null);
   const { segs, found, matches } = useMemo(() => (a.sourceText ? segmentText(a.sourceText, a.flags) : { segs: [], found: new Set() }), [a]);
@@ -236,8 +237,8 @@ export default function Results({ analysis: a, onBack }) {
     const ctx = gsap.context(() => {
       gsap.from('.verdict > *', { autoAlpha: 0, y: 24, duration: 0.8, ease: 'power3.out', stagger: 0.1 });
       gsap.from('.meter > span', { scaleX: 0, transformOrigin: 'left', duration: 1, ease: 'expo.out', delay: 0.3, stagger: 0.1 });
-      gsap.from('.flag, .missing-item', { autoAlpha: 0, y: 30, duration: 0.7, ease: 'power3.out', stagger: 0.07, delay: 0.25 });
-      gsap.fromTo('.doc .hl', { '--hl': '0%' }, { '--hl': '100%', duration: 0.6, ease: 'power2.inOut', stagger: 0.15, delay: 0.6 });
+      gsap.from('.flag, .missing-item', { autoAlpha: 0, y: 14, duration: .42, ease: 'power3.out', stagger: { amount: .32 }, delay: .12 });
+      gsap.fromTo('.doc .hl', { '--hl': '0%' }, { '--hl': '100%', duration: 0.6, ease: 'power2.inOut', stagger: { amount: .36 }, delay: .2 });
     }, root);
     return () => ctx.revert();
   }, [a.sampleId, a.qaToken, a.summary?.title]);
@@ -246,14 +247,15 @@ export default function Results({ analysis: a, onBack }) {
     const doc = docRef.current;
     const el = doc?.querySelector(`[data-flag="${i}"]`);
     if (!doc || !el) return;
-    if (window.matchMedia('(max-width: 980px)').matches) {
-      scrollToTarget(el, -window.innerHeight / 3);
-    } else {
-      doc.scrollTo({ top: el.offsetTop - doc.clientHeight / 3, behavior: 'smooth' });
-    }
-    el.classList.remove('is-flash');
-    void el.offsetWidth;
-    el.classList.add('is-flash');
+    select(i);
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'instant' : 'smooth' });
+  };
+
+  const showFlag = i => {
+    select(i);
+    root.current.querySelector(`#flag-${i}`)?.focus({ preventScroll: true });
+    scrollToTarget(`#flag-${i}`, -110);
   };
 
   const summaryText = () => {
@@ -296,7 +298,7 @@ export default function Results({ analysis: a, onBack }) {
           )}
           <div className="flags">
             {a.flags.map((f, i) => (
-              <FlagCard key={i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
+              <FlagCard key={i} selected={selected === i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
             ))}
           </div>
           <Missing a={a} />
@@ -316,9 +318,18 @@ export default function Results({ analysis: a, onBack }) {
               ) : (
                 <mark
                   key={k}
-                  className={`hl hl-${s.risk}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-controls={`flag-${s.i}`}
+                  className={`hl hl-${s.risk}${selected === s.i ? ' is-selected' : ''}`}
                   data-flag={s.i}
-                  onClick={() => scrollToTarget(`#flag-${s.i}`, -110)}
+                  onClick={() => showFlag(s.i)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      showFlag(s.i);
+                    }
+                  }}
                 >
                   <sup className="mono">{String(s.i + 1).padStart(2, '0')}</sup>{s.text}
                 </mark>

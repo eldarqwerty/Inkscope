@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
 import { extractLease, STATIC } from '../lib/api.js';
 import { leaseDocument, leaseReady, leaseLaws } from '../../shared/lease.js';
+import LeasePreview from '../components/LeasePreview.jsx';
 import LawChip from '../components/LawChip.jsx';
 import '../styles/create.css';
 
 const copy = {
   ru: {
+    preview: 'Предпросмотр', completed: 'Заполнено', close: 'Закрыть',
     title: 'Договор найма жилья', intro: 'Квартира в Казахстане · Документ на русском языке',
     request: 'Опиши условия аренды', example: 'Заполнить пример', extract: 'Перенести в форму',
     hint: 'Аренда 230 000 ₸ в месяц, без залога, с 01.02.2027 по 31.12.2027. Оплата до 5 числа. Коммунальные включены, можно с кошкой.',
@@ -22,6 +24,7 @@ const copy = {
     draft: 'Редактируемый проект', edit: 'Вернуться к форме', warn: 'При повторном составлении правки в тексте заменятся. Продолжить?', print: 'Печать / PDF', save: 'Скачать TXT',
   },
   en: {
+    preview: 'Live preview', completed: 'Completed', close: 'Close',
     title: 'Residential lease', intro: 'Apartment in Kazakhstan · Document in Russian',
     request: 'Describe your lease', example: 'Fill example', extract: 'Fill from description',
     hint: '230,000 KZT monthly, no deposit, 1 February to 31 December 2027. Pay by day 5. Utilities included, cats allowed.',
@@ -36,6 +39,7 @@ const copy = {
     draft: 'Editable draft', edit: 'Back to form', warn: 'Regenerating replaces your text edits. Continue?', print: 'Print / PDF', save: 'Download TXT',
   },
   kk: {
+    preview: 'Алдын ала қарау', completed: 'Толтырылды', close: 'Жабу',
     title: 'Тұрғын үйді жалдау шарты', intro: 'Қазақстандағы пәтер · Құжат орыс тілінде',
     request: 'Жалдау шарттарын сипаттаңыз', example: 'Мысалды толтыру', extract: 'Нысанға енгізу',
     hint: 'Айына 230 000 ₸, депозитсіз, 01.02.2027 бастап 31.12.2027 дейін. Төлем айдың 5-іне дейін. Коммуналдық қызметтер кіреді, мысыққа рұқсат.',
@@ -68,6 +72,7 @@ export default function Create() {
   const [terms, change] = useState({});
   const [personal, update] = useState({});
   const [status, setStatus] = useState('');
+  const [active, setActive] = useState('');
   const [draft, edit] = useState(null);
   const original = useRef('');
   const controller = useRef(null);
@@ -75,12 +80,14 @@ export default function Create() {
   const busy = status === 'busy';
   const invalid = terms.end && terms.start && terms.end <= terms.start;
   const bind = (key, local = false) => ({
+    onFocus: () => setActive(key),
     name: key, value: (local ? personal : terms)[key] || '',
     onChange: e => (local ? update : change)({ ...(local ? personal : terms), [key]: e.target.value }),
   });
 
   async function parse() {
     controller.current = new AbortController();
+    setActive('');
     setStatus('busy');
     try {
       const data = await extractLease(description, controller.current.signal);
@@ -108,7 +115,7 @@ export default function Create() {
       {draft === null ? <form className="lease-grid" onSubmit={generate} autoComplete="off">
         <fieldset disabled={busy} className="lease-form card">
           <div className="lease-row"><h2 className="h3">{STATIC ? c.terms : c.request}</h2>
-            <button className="textbtn" type="button" onClick={() => { change(demo); describe(c.hint); setStatus('review'); }}>{c.example} ↗</button>
+            <button className="textbtn" type="button" onClick={() => { setActive(''); change(demo); describe(c.hint); setStatus('review'); }}>{c.example} ↗</button>
           </div>
           {!STATIC && <>
             <textarea aria-label={c.request} placeholder={c.hint} rows={4} maxLength={1500} value={description} onChange={e => {describe(e.target.value); setStatus('');}} />
@@ -135,13 +142,14 @@ export default function Create() {
           <div className="lease-fields">{['owner','tenant'].map(k => <label key={k}>{c[k]}<input {...bind(k,true)} /></label>)}</div>
           <label>{c.address}<input {...bind('address',true)} /></label>
           <label>{c.extra}<textarea rows={3} {...bind('extra',true)} /></label>
+          <details className="lease-law">
+            <summary>{c.law}</summary>
+            {leaseLaws.map(id => <LawChip key={id} id={id} showRule />)}
+          </details>
+          <p className="small muted">{c.notice}</p>
           <button type="submit" className="btn btn-ink btn-lg">{c.build} →</button>
         </fieldset>
-        <aside className="lease-law card">
-          <h2 className="h3">{c.law}</h2>
-          {leaseLaws.map(id => <LawChip key={id} id={id} showRule />)}
-          <p className="small">{c.notice}</p>
-        </aside>
+        <LeasePreview values={{ ...terms, ...personal }} active={active} labels={c} />
       </form> : <section className="lease-editor">
         <div className="lease-row">
           <button className="textbtn" onClick={() => { if (original.current === draft || window.confirm(c.warn)) edit(null); }}>← {c.edit}</button>
