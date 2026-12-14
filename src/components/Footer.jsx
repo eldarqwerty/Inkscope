@@ -33,7 +33,7 @@ export default function Footer() {
           ))}
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} inkscope</span>
+          <span>© {Math.max(2027, new Date().getFullYear())} inkscope</span>
           <span><CheckedOn /> · <time dateTime={LAW_BASE_CHECKED_ON}>{LAW_BASE_CHECKED_ON}</time></span>
           <span>{t('footer.made')}</span>
         </div>
