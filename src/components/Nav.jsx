@@ -54,6 +54,11 @@ export default function Nav() {
   }, [path]);
 
   const current = to => path === to ? 'page' : undefined;
+  const goHome = e => {
+    if (path !== '/' || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+    e.preventDefault();
+    scrollToTarget(0);
+  };
   const goSection = id => e => {
     e.preventDefault();
     if (path !== '/') {
@@ -65,7 +70,7 @@ export default function Nav() {
   return (
     <header className={`nav ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="nav-inner">
-        <Link to="/" className="brand" aria-label="inkscope home">
+        <Link to="/" className="brand" aria-label="inkscope home" onClick={goHome}>
           <Logo size={30} />
           <span className="brand-word">inkscope</span>
         </Link>
