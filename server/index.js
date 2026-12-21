@@ -1,3 +1,4 @@
+import { financialTerms, impactKeys } from '../shared/impact.js';
 import { reportFailure } from './metrics.js';
 import { account, countUsage, reserveCall } from './accounts.js';
 import { redact } from '../shared/privacy.js';
@@ -276,9 +277,21 @@ const LAW_IDS = Object.keys(LAW_REFS);
 
 const ANALYSIS_SCHEMA = {
   type: Type.OBJECT,
-  required: ['isContract', 'summary', 'flags', 'missing'],
+  required: ['isContract', 'summary', 'flags', 'missing', 'financialTerms'],
   properties: {
     isContract: { type: Type.BOOLEAN },
+    financialTerms: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        required: ['key', 'literal', 'quote'],
+        properties: {
+          key: { type: Type.STRING, enum: impactKeys },
+          literal: { type: Type.STRING },
+          quote: { type: Type.STRING },
+        },
+      },
+    },
     summary: {
       type: Type.OBJECT,
       required: ['contractType', 'title', 'overview', 'parties', 'money', 'dates', 'term', 'deadlineISO', 'deadlineLabel'],
@@ -298,7 +311,7 @@ const ANALYSIS_SCHEMA = {
       type: Type.ARRAY,
       items: {
         type: Type.OBJECT,
-        required: ['risk', 'title', 'explanation', 'quote', 'lawRefId', 'lawStatus', 'whatToSay'],
+        required: ['risk', 'title', 'explanation', 'quote', 'lawRefId', 'lawStatus', 'whatToSay', 'replacement'],
         properties: {
           risk: { type: Type.STRING, enum: ['high', 'medium', 'low'] },
           title: { type: Type.STRING },
@@ -307,6 +320,7 @@ const ANALYSIS_SCHEMA = {
           lawRefId: { type: Type.STRING },
           lawStatus: { type: Type.STRING, enum: ['violates', 'below_default', 'unclear', 'none'] },
           whatToSay: { type: Type.STRING },
+          replacement: { type: Type.STRING },
         },
       },
     },
@@ -337,7 +351,7 @@ function systemPrompt(lang, jurisdiction) {
   const kz = jurisdiction === 'KZ';
   return `You are inkscope, a contract checker for young people in Kazakhstan signing their first rental, job or microloan contracts.
 ${contractPolicy}
-Write every human-readable field in ${LANGS[lang] || 'English'}. Short sentences, no legal jargon, explain like to a smart 17-year-old.
+Except for quote, literal, replacement and suggestedClause, write every human-readable field in ${LANGS[lang] || 'English'}. Short sentences, no legal jargon, explain like to a smart 17-year-old.
 Keep enum values exactly as specified. "quote" must be copied verbatim from the contract in its original language.
 
 ${kz ? `Jurisdiction: Republic of Kazakhstan. You may cite ONLY the following verified law references by id. Never invent article numbers.
@@ -351,7 +365,10 @@ ${lawListForPrompt()}` : `Jurisdiction: not Kazakhstan. Set every lawRefId to ""
 Tasks:
 1. summary: contractType (rent|job|loan|other), a short title, a one-sentence overview, parties, money (all amounts and fees), key dates, term and renewal. deadlineISO = YYYY-MM-DD of the most important upcoming deadline (opt-out, payment, notice) or "". deadlineLabel = what that deadline is, or "".
 2. flags: every clause that can cost the user money, freedom or rights: hidden fees, deposits, penalties, auto-renewal, one-sided changes, termination traps, unpaid overtime, salary delays, deductions, non-competes, data sharing, vague terms. Order from highest risk. For each: risk, a 3-7 word title, a 1-2 sentence explanation of the real-life consequence, the verbatim quote, lawRefId and lawStatus, and whatToSay: a polite 2-3 sentence message the user can send to the other side to fix it.
-3. missing: up to 4 protections (empty array if none) that should be in this kind of contract but are absent (e.g. deposit return deadline, inventory list, salary date, effective annual rate). For each: title, why (1 sentence), a short suggestedClause, lawRefId or "".
+3. missing: up to 4 protections (empty array if none) that should be in this kind of contract but are absent (e.g. deposit return deadline, inventory list, salary date, effective annual rate). For each: title, why (1 sentence), a short suggestedClause in the original contract language, lawRefId or "".
+4. For each flag, replacement is proposed contract wording in the ORIGINAL contract language for exactly the excerpt in quote. Keep unrelated rights and duties unchanged. Use empty string when there is no specific excerpt, or a safe replacement needs additional facts. Never invent an agreed number or deadline.
+5. financialTerms: return [] unless there are unambiguous explicit KZT terms. Each key at most once. Include a verbatim quote with the clause number, currency, period and calculation basis. literal is ONLY the exact digits with their original separators, no currency or percent sign. Do not calculate. Omit missing, conflicting, conditional, approximate or foreign-currency terms. Never assume zero.
+rent = monthly rent, deposit = security deposit, salary = monthly base salary, principal = original loan amount, withheld = single flat fee deducted from loan at disbursement, term = total loan duration in calendar days. Percentage keys require an explicit daily simple percentage, for example 0.3 means 0.3%. interest = daily interest on original principal. lateRent = daily penalty on full monthly rent. lateLoan = daily penalty on full original principal. Omit rates on unpaid balances or with grace periods, caps or varying rates.
 Set isContract to true only for a readable contract. Otherwise set it to false, return empty flags and missing and say so in summary.overview.
 This is information, not legal advice.`;
 }
@@ -388,6 +405,7 @@ function sanitizeAnalysis(raw, jurisdiction) {
       lawRefId,
       lawStatus: lawRefId && ['violates', 'below_default', 'unclear'].includes(f.lawStatus) ? f.lawStatus : 'none',
       whatToSay: str(f.whatToSay),
+      replacement: str(f.replacement).slice(0, 2000),
     };
   }).filter(f => f.title || f.explanation).sort((a, b) => order[a.risk] - order[b.risk]);
   const missing = (Array.isArray(raw.missing) ? raw.missing : []).map(m => ({
@@ -438,7 +456,9 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     const raw = await callModel(systemPrompt(lang, jurisdiction), parts, ANALYSIS_SCHEMA);
     if (raw?.isContract !== true) throw httpError(422, 'unreadable');
     const analysis = sanitizeAnalysis(raw, jurisdiction);
-    if (!files.length) analysis.flags = groundFlags(text, analysis.flags);
+    const source = files.length ? '' : text;
+    if (source) analysis.flags = groundFlags(source, analysis.flags);
+    analysis.financialTerms = financialTerms(analysis.summary.contractType, raw.financialTerms, source);
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();

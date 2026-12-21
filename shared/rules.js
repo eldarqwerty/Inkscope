@@ -18,8 +18,12 @@ export function costTotal(fee,deposit,base,percent,days) {
 
 // Compare explicit KZT figures only. A changed amount does not by itself imply a loss.
 export function changedAmounts(before,after) {
-  const amounts = text => new Set(Array.from(text.matchAll(/(?<![\d.,])\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?\s*(?:₸|тенге|теңге|KZT)(?!\p{L})/giu),
-    m => Number.parseFloat(m[0].replace(/\s/g,'').replace(',','.'))).filter(Number.isFinite));
+  const amounts = text => {
+    const normalized = text.replace(/\bKZT\s*(\d{1,3}(?:,\d{3})+|\d+(?:[ \u00a0\u202f]\d{3})*)([.,]\d{1,2})?(?!\d|[.,]\d)/giu,
+      (_, whole, decimal) => whole.replaceAll(',', '') + (decimal || '') + ' ₸');
+    return new Set(Array.from(normalized.matchAll(/(?<![\d.,])\d+(?:[ \u00a0\u202f]\d{3})*(?:[.,]\d{1,2})?\s*(?:₸|тенге|теңге|KZT)(?!\p{L})/giu),
+      m => Number.parseFloat(m[0].replace(/\s/g,'').replace(',','.'))).filter(Number.isFinite));
+  };
   const a = amounts(before), b = amounts(after);
   return [[...a].filter(v => !b.has(v)), [...b].filter(v => !a.has(v))];
 }

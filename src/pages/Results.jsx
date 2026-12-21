@@ -1,3 +1,4 @@
+import Review from '../components/Review.jsx';
 import { Costs, RuleChecks } from './Tools.jsx';
 import { useLabels } from '../lib/labels.js';
 import { matchQuotes } from '../../shared/evidence.js';
@@ -290,6 +291,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
       {a.sampleId && <p className="note-sample">{t('res.sampleNote')}</p>}
 
       <Verdict a={a} />
+      <Review key={a.sampleId ? a.sampleId + a.lang : "report"} analysis={a} />
       <Ledger a={a} />
       <details className="cost-details"><summary>{labels('costs')} · ₸</summary><Costs /></details>
       {a.jurisdiction === 'KZ' && a.sourceText && <RuleChecks text={a.sourceText} />}

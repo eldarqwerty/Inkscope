@@ -77,7 +77,7 @@ export function Costs() {
   </section>;
 }
 
-function Amounts({ versions, names }) {
+export function Amounts({ versions, names }) {
   const l = useLabels();
   const amounts = changedAmounts(...versions);
   if (!amounts.some(list => list.length)) return null;

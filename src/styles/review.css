@@ -1,0 +1,62 @@
+.contract-review {
+  background: var(--card);
+  border: 1.5px solid var(--rule);
+  border-radius: var(--r-lg);
+  padding: clamp(14px, 2.5vw, 26px);
+  overflow-wrap: anywhere;
+}
+.contract-review .seg { max-width: 100%; margin-bottom: 18px; }
+.contract-review .seg button { line-height: 1.22; }
+.contract-review summary { cursor: pointer; font-weight: 600; padding-block: 9px; }
+.contract-review blockquote {
+  border-left: 3px solid var(--gold);
+  padding: 0 0 0 14px;
+  margin: 8px 0 16px;
+  font: 1rem/1.5 var(--serif);
+}
+.review-note { font-size: .88rem; color: var(--muted); margin-top: 14px; }
+.review-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; }
+.impact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px,100%),1fr)); gap: 16px; }
+.impact-fixed, .impact-variable { padding: clamp(16px, 2.5vw, 28px); border-radius: 16px; min-width: 0; }
+.impact-fixed { background: var(--paper); display: grid; align-content: center; gap: 16px; }
+.impact-fixed .impact-value + .impact-value { border-top: 1px solid var(--rule-2); padding-top: 18px; }
+.impact-value { display: grid; justify-items: start; gap: 5px; min-width: 0; }
+.impact-value output { font: 500 clamp(2rem, 4vw, 3.35rem)/1.16 var(--serif); letter-spacing: -.045em; }
+.impact-value .mono { font-size: .89rem; opacity: .84; }
+.impact-value summary { font-size: .9rem; text-decoration: underline; text-underline-offset: 4px; text-decoration-color: var(--gold); }
+.impact-variable {
+  background: radial-gradient(ellipse at 100% 0%, #493419, transparent 64%), var(--ink);
+  color: white;
+  display: grid;
+  align-content: center;
+  gap: 18px;
+}
+.impact-variable output, .impact-variable .review-actions strong { color: var(--accent-light); }
+.impact-variable .review-actions { justify-content: space-between; }
+.impact-variable select { max-width: 100%; padding: 6px 10px; font: inherit; font-size: .86rem; background: var(--paper); color: var(--ink); border-radius: 8px; }
+.impact-variable label span { display: flex; justify-content: space-between; }
+.impact-variable input { accent-color: var(--gold); height: 28px; width: 100%; cursor: pointer; margin: 4px 0 0; }
+.revision { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; grid-template-columns: minmax(0,1fr); }
+.revision .btn { justify-self: start; white-space: normal; }
+.revision-edit { border-top: 1px solid var(--rule); }
+.revision-edit summary span { color: var(--green); }
+.revision label { display: grid; font-size: .9rem; font-weight: 600; margin: 12px 0; gap: 6px; }
+.revision textarea {
+  display: block; width: 100%; resize: vertical; min-width: 0; padding: 14px;
+  background: var(--paper); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 12px;
+  font: 400 1rem/1.5 var(--sans);
+}
+.review-check { border-top: 1px solid var(--rule); padding-top: 16px; }
+.review-check ul { padding: 0; }
+.review-check li { display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap; font-size: .93rem; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.review-check [data-state] { color: var(--accent); }
+.review-check [data-state=retained] { color: var(--red); }
+.review-check [data-state=present] { color: var(--green); }
+.review-check article, .review-check [role=status] { margin-top: 18px; }
+.review-diff { max-height: 18rem; overflow: auto; padding: 16px; margin: 8px 0 14px; background: var(--paper); white-space: pre-wrap; font: 1rem/1.6 var(--serif); }
+.review-diff ins { background: #d3f3da; }
+.review-diff del { background: var(--red-soft); }
+@media(max-width: 560px) {
+  .contract-review .seg button { font-size: .82rem; padding: 9px 10px; white-space: normal; }
+  .impact-value .mono { font-size: .8rem; }
+}

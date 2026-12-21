@@ -4,11 +4,11 @@
 
 **0–15 seconds.** “This loan says 150,000 tenge. How much actually reaches the borrower? In this example, 145,500. A fee in clause 3 accounts for the difference. Inkscope helps first-time borrowers find terms like this before signing.”
 
-**15–50 seconds.** Open the English practice report at `/en/scan?sample=loan&snow=0`. Tell the judges it uses a fictional contract and a prepared report. Jump from the warning to the clause, open the official Adilet reference, and show the question the borrower can ask. Switch to Russian to show the localized report.
+**15–50 seconds.** Open the English practice report at `/en/scan?sample=loan&snow=0`. Tell the judges it uses a fictional contract and a prepared report. Open **View clauses** under cash after the fee. Point out the 4,500 ₸ deduction. Move the late payment slider from ten to eleven days. Explain that the formula illustrates the written terms and legal caps may apply. In **Fix & recheck**, open the first proposal, apply it to the copy, then choose **Recheck wording**. Show that the fee wording changed while the penalty clause remains. A revised contract still needs review.
 
 **50–70 seconds.** “Gemini generates explanations. Our code restricts which legal articles it can cite, checks whether each quoted passage appears in pasted text, and marks claims with missing evidence as uncertain. Independent browser rules also flag three common patterns in English and Russian employment contracts. With Gemini unavailable, those checks and practice reports still work. OCR and full analysis require the model.”
 
-**70–90 seconds.** “Our first subscription customers could be rental agents who review at least 11 leases a month. Universities could sponsor workshops for students. We want to measure how many students correctly spot a hidden cost with and without Inkscope. We are seeking a university partner and an independent reviewer for the accuracy study.”
+**70–90 seconds.** “We want to test sponsored student workshops with universities. For a rental agent checking 14 contracts a month, our proposed 1,990 tenge plan would cost less than 14 separate checks at 150 tenge each. We want to measure how many students correctly spot a hidden cost with and without Inkscope. We are seeking a university partner and an independent reviewer for the accuracy study.”
 
 ## Live demo if time allows
 

@@ -20,7 +20,7 @@ Run `node scripts/law-review-list.mjs` for the list of covered references and of
 
 ## University pilot economics
 
-Request a one-session trial with a financial literacy instructor. Record the measured cost per completed report with retries, instructor setup time and what the partner would pay for a semester. Keep the proposed 490 ₸ one-off check as a separate pricing hypothesis.
+Request a one-session trial with a financial literacy instructor. Record the measured cost per completed report with retries, instructor setup time and what the partner would pay for a semester. Keep the proposed 150 ₸ one-off check as a separate pricing hypothesis.
 
 ## Scoring the paired study
 

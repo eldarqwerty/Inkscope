@@ -1,3 +1,4 @@
+import { sampleReplacements, sampleTerms } from './sampleReview.js';
 // Demo contracts. Fictional parties; clauses are modelled on typical problems
 // in Kazakhstan rental, employment and microloan contracts. Results are precomputed,
 // so the demo works offline and without an API key.
@@ -315,13 +316,15 @@ export function sampleAnalysis(id, lang) {
   if (!s) return null;
   const L = ['en', 'ru', 'kk'].includes(lang) ? lang : 'en';
   const loc = localizedSample(id, L);
+  const sourceText = loc ? loc.text : s.text;
   return {
     sampleId: id,
     jurisdiction: 'KZ',
     lang: L,
-    sourceText: loc ? loc.text : s.text,
+    sourceText,
+    financialTerms: sampleTerms(id, sourceText, L),
     summary: { contractType: s.contractType, deadlineISO: s.deadlineISO, ...s.summary[L] },
-    flags: s.flags.map(({ t, ...rest }, i) => ({ ...rest, ...(loc ? { quote: loc.quotes[i] } : {}), ...t[L] })),
+    flags: s.flags.map(({ t, ...rest }, i) => ({ ...rest, ...(loc ? { quote: loc.quotes[i] } : {}), ...t[L], replacement: sampleReplacements[id][i][['en','ru','kk'].indexOf(L)] })),
     missing: s.missing.map(({ t, ...rest }) => ({ ...rest, ...t[L] })),
   };
 }

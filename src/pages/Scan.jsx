@@ -83,8 +83,12 @@ function Input({ onResult, onSample, history, setHistory }) {
 
   const submit = async () => {
     setError(''); setErrorDetail('');
-    const useFiles = tab === 'file' ? files : [];
-    const useText = tab === 'text' ? redact(text.trim()) : '';
+    // Text extracted in the browser can use the same quote verification as pasted text.
+    const extracted = tab === 'file' && items.every(item => item.kind === 'text')
+      ? items.map(item => item.text).join('\n\n').trim() : '';
+    const useExtracted = extracted.length >= 40 && extracted.length <= TEXT_LIMIT;
+    const useFiles = tab === 'file' && !useExtracted ? files : [];
+    const useText = tab === 'text' ? redact(text.trim()) : useExtracted ? extracted : '';
     if (!useFiles.length && useText.length < 40) { setError(t('err.no_input')); return; }
     const unmasked = tab === 'file' ? items.filter(i => i.kind !== 'text' && !i.masked).length : 0;
     if (unmasked && !warned) { setWarned(true); return; }
