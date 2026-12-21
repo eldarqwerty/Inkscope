@@ -22,7 +22,7 @@ Show the quoted phrase and its source. Explain that it is a prompt to check cont
 
 - **What have you measured?** The repository contains a scoring tool and study protocol. Report accuracy and student outcomes once independently collected.
 - **How much law do you cover?** Show the current curated source list and its last recorded review date. The main workflows concern employment, rental and microloan contracts. Official citations and verbatim quotes help users inspect the result. They cannot establish legal applicability by themselves.
-- **Who pays?** The free beta tests demand. A university pilot is the primary sales hypothesis. An occasional user could pay for one analysis. The 490 ₸ figure is a proposed test price.
+- **Who pays?** The free beta tests demand. A university pilot is the primary sales hypothesis. An occasional user could pay for one analysis. The 150 ₸ figure is a proposed test price.
 - **Do you have an English drafting feature?** English reports and the demo are available. Drafts are available in English and Russian.
 
 See [the pilot protocol](evaluation/README.md) for accuracy, source review and participant study procedures.

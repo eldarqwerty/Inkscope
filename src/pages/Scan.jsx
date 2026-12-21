@@ -11,6 +11,8 @@ import { scrollTop } from '../lib/motion.js';
 import { SAMPLES, SAMPLE_ORDER, sampleAnalysis } from '../samples.js';
 import Results from './Results.jsx';
 import Analyzing from '../components/Analyzing.jsx';
+import MaskEditor from '../components/MaskEditor.jsx';
+import { cleanImage, preparePdf, textFile } from '../lib/prepare.js';
 
 const MAX_FILES = 8;
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -24,7 +26,11 @@ function Input({ onResult, onSample, history, setHistory }) {
   const { t, lang } = useI18n();
   const l = useLabels();
   const [tab, setTab] = useState('file');
-  const [files, setFiles] = useState([]);
+  const [items, setItems] = useState([]);
+  const files = items.map(item => item.file);
+  const [preparing, setPreparing] = useState(false);
+  const [editing, setEditing] = useState(null);
+  const [warned, setWarned] = useState(false);
   const [text, setText] = useState('');
   const [jurisdiction, setJurisdiction] = useState('KZ');
   const [error, setError] = useState('');
@@ -38,17 +44,41 @@ function Input({ onResult, onSample, history, setHistory }) {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
-  const addFiles = list => {
-    setError('');
+  const addFiles = async list => {
+    setError(''); setWarned(false);
     const incoming = Array.from(list || []);
-    const next = [...files];
-    for (const f of incoming) {
-      if (!OK_EXT.test(f.name) && !/^(image\/|application\/pdf|text\/plain)/.test(f.type)) { setError(t('err.unsupported_file')); continue; }
-      if (f.size > (/^image\//.test(f.type) ? MAX_BYTES : MAX_UPLOAD_BYTES)) { setError(t('err.file_too_large')); continue; }
-      if (next.length >= MAX_FILES) { setError(t('err.too_many_files')); break; }
-      if (!next.some(x => x.name === f.name && x.size === f.size)) next.push(f);
+    const next = [...items];
+    setPreparing(true);
+    try {
+      for (const f of incoming) {
+        if (!OK_EXT.test(f.name) && !/^(image\/|application\/pdf|text\/plain)/.test(f.type)) { setError(t('err.unsupported_file')); continue; }
+        if (f.size > (/^image\//.test(f.type) ? MAX_BYTES : MAX_UPLOAD_BYTES)) { setError(t('err.file_too_large')); continue; }
+        if (next.length >= MAX_FILES) { setError(t('err.too_many_files')); break; }
+        const source = `${f.name}:${f.size}`;
+        if (next.some(x => x.source === source)) continue;
+        if (f.type === 'text/plain' || /\.txt$/i.test(f.name)) {
+          const text = redact(await f.text());
+          next.push({ source, kind: 'text', text, file: textFile(text, f.name), label: f.name });
+        } else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
+          try {
+            const out = await preparePdf(f, MAX_FILES - next.length);
+            if (out.text) next.push({ source, kind: 'text', text: out.text, file: textFile(out.text, f.name), label: f.name });
+            else {
+              out.images.forEach((file, i) => next.push({ source, kind: 'image', maskable: true, file, label: `${f.name} · ${i + 1}` }));
+              if (out.pages > out.images.length) setError(t('err.too_many_files'));
+            }
+          } catch {
+            next.push({ source, kind: 'raw', file: f, label: f.name });
+          }
+        } else {
+          try { next.push({ source, kind: 'image', maskable: true, file: await cleanImage(f), label: f.name }); }
+          catch { next.push({ source, kind: 'image', maskable: false, file: f, label: f.name }); }
+        }
+      }
+    } finally {
+      setItems(next);
+      setPreparing(false);
     }
-    setFiles(next);
   };
 
   const submit = async () => {
@@ -56,6 +86,8 @@ function Input({ onResult, onSample, history, setHistory }) {
     const useFiles = tab === 'file' ? files : [];
     const useText = tab === 'text' ? redact(text.trim()) : '';
     if (!useFiles.length && useText.length < 40) { setError(t('err.no_input')); return; }
+    const unmasked = tab === 'file' ? items.filter(i => i.kind !== 'text' && !i.masked).length : 0;
+    if (unmasked && !warned) { setWarned(true); return; }
     if (tooLong) return;
     setBusy(true);
     const ctrl = new AbortController();
@@ -91,6 +123,8 @@ function Input({ onResult, onSample, history, setHistory }) {
 
   return (
     <div className="scan-grid">
+      {editing !== null && items[editing] && <MaskEditor file={items[editing].file} onCancel={() => setEditing(null)}
+        onDone={(file, count) => { setItems(list => list.map((it, i) => i === editing ? { ...it, file, masked: it.masked || count > 0 } : it)); setEditing(null); setWarned(false); }} />}
       <div className="scan-main">
         <div className="card scan-card">
           <div className="seg" role="tablist">
@@ -131,14 +165,23 @@ function Input({ onResult, onSample, history, setHistory }) {
             <p className="small muted">{l('', 'По вставленному тексту можно задать вопросы после проверки.', 'Paste text to ask follow-up questions after the check.', 'Тексеруден кейін сұрақ қою үшін мәтінді енгізіңіз.')}</p>
             {jurisdiction === 'KZ' && !tooLong && text.trim() && <RuleChecks text={text} showEmpty />}
           </> : <p className="small muted">{l('fileWarn')}</p>}
+          {preparing && <p className="small muted" role="status">{l('', 'Готовим файлы…', 'Preparing files…', 'Файлдар дайындалуда…')}</p>}
+          {tab === 'file' && items.some(i => i.kind === 'text') && <details className="masked"><summary>{l('preview')}</summary><pre>{items.filter(i => i.kind === 'text').map(i => i.text).join('\n\n')}</pre></details>}
           {tab === 'file' && files.length > 0 && (
             <ul className="files">
               {files.map((f, i) => (
                 <li key={`${f.name}-${i}`}>
                   <span className="files-n mono">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="files-name">{f.name}</span>
+                  <span className="files-name">{items[i].label}
+                    <span className={`files-state small ${items[i].kind === 'text' || items[i].masked ? 'is-safe' : ''}`}>{
+                      items[i].kind === 'text' ? l('', '✓ Текст, личные данные скрыты', '✓ Text, personal data masked', '✓ Мәтін, жеке деректер жасырылды')
+                      : items[i].masked ? l('', '✓ Данные закрашены', '✓ Data covered', '✓ Деректер боялды')
+                      : items[i].maskable ? l('', 'Данные не закрашены', 'Data not covered', 'Деректер боялмаған')
+                      : l('', 'Не открывается в браузере — закрой данные до загрузки', 'Cannot open in the browser — cover data before upload', 'Браузерде ашылмайды — деректерді алдын ала жабыңыз')}</span>
+                  </span>
+                  {items[i].maskable && <button type="button" className="textbtn" onClick={() => setEditing(i)}>{items[i].masked ? l('', 'Ещё', 'More', 'Тағы') : l('', 'Скрыть данные', 'Hide data', 'Деректерді жасыру')}</button>}
                   <span className="muted small mono">{fmtSize(f.size)}</span>
-                  <button type="button" className="iconbtn" aria-label={t('scan.remove')} onClick={() => setFiles(files.filter((_, j) => j !== i))}>×</button>
+                  <button type="button" className="iconbtn" aria-label={t('scan.remove')} onClick={() => { setItems(items.filter((_, j) => j !== i)); setWarned(false); }}>×</button>
                 </li>
               ))}
             </ul>
@@ -159,6 +202,7 @@ function Input({ onResult, onSample, history, setHistory }) {
             {t('scan.remember')}
           </label>
           {tooLong && <p className="error" role="alert">{t('err.text_too_long')}</p>}
+          {warned && <p className="error" role="alert">{l('', 'На некоторых фото личные данные не закрашены. Нажми «Скрыть данные» или «Проверить» ещё раз, чтобы отправить как есть.', 'Some photos still show personal data. Tap “Hide data”, or press Check again to send them as they are.', 'Кейбір фотода жеке деректер боялмаған. «Деректерді жасыру» батырмасын басыңыз немесе бар күйінде жіберу үшін «Тексеру» батырмасын қайта басыңыз.')}</p>}
           {error && (
             <p className="error" role="alert">
               {error}
@@ -167,7 +211,7 @@ function Input({ onResult, onSample, history, setHistory }) {
           )}
 
           <div className="scan-go">
-            <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy || tooLong}>{t('scan.go')}</button>
+            <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy || tooLong || preparing}>{t('scan.go')}</button>
             <span className="muted small">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
               {t('scan.privacy')}

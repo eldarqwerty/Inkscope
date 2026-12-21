@@ -295,3 +295,25 @@
 .evidence, .unmatched { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-sm); font-size: .89rem; background: var(--accent-soft); margin: 0 0 16px; }
 .evidence strong { white-space: nowrap; font-size: 1rem; }
 .quote-cap { flex-wrap: wrap; }
+
+/* Personal-data masking */
+
+.files li:has(.files-state) { grid-template-columns: auto minmax(0, 1fr) auto auto auto; }
+.files-name { display: grid; gap: 2px; min-width: 0; }
+.files-name > .files-state { white-space: normal; }
+.files .textbtn { padding: 6px 12px; }
+@media (max-width: 540px) { .files li:has(.files-state) { grid-template-columns: auto minmax(0, 1fr) auto; } .files li:has(.files-state) > .mono:not(.files-n) { display: none; } .files li > .textbtn { grid-row: 2; grid-column: 2; justify-self: start; } }
+.files-state { color: #b45309; font-weight: 550; }
+.files-state.is-safe { color: #15803d; }
+.mask-editor { position: fixed; inset: 0; z-index: 200; display: flex; flex-direction: column; background: #121214; color: #fff; }
+.mask-bar { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; justify-content: space-between; padding: 14px clamp(14px, 3vw, 28px); border-bottom: 1px solid rgba(255,255,255,.12); }
+.mask-bar p { margin: 0; max-width: 62ch; font-size: .98rem; line-height: 1.45; color: #e7e5e0; }
+.mask-actions { display: flex; gap: 10px; align-items: center; }
+.mask-editor .textbtn { color: #fff; border-color: rgba(255,255,255,.55); }
+.mask-editor .textbtn:hover { background: #fff; color: #111; }
+.mask-editor .btn-ink { background: var(--gold, #ffc83d); color: #111; }
+.mask-stage { flex: 1; min-height: 0; overflow: auto; display: grid; place-items: center; padding: 16px; }
+.mask-area { position: relative; touch-action: none; user-select: none; cursor: crosshair; line-height: 0; }
+.mask-area img { display: block; max-width: min(100%, 1100px); max-height: calc(100dvh - 140px); width: auto; height: auto; pointer-events: none; }
+.mask-box { position: absolute; background: #000; outline: 2px solid var(--gold, #ffc83d); }
+.mask-box.is-draft { background: rgba(0,0,0,.6); }

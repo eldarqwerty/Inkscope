@@ -41,7 +41,7 @@ test('Freedom Pay preparation stays offline and uses test mode only', () => {
   const args = { merchantId:'test', signingKey:'fixture', plan:'single' };
   const { fields } = testPaymentForm(args);
   assert.equal(fields.pg_testing_mode,'1');
-  assert.equal(fields.pg_amount,'490');
+  assert.equal(fields.pg_amount,'150');
   assert.equal(fields.pg_currency,'KZT');
   assert.throws(()=>testPaymentForm({...args,plan:'free'}));
 });
@@ -53,7 +53,7 @@ test('formatting alone does not create a changed KZT amount', async () => {
 
 test('pricing uses the same tenge amounts for the page and test forms', async () => {
   const { prices } = await import('../shared/plans.js');
-  assert.deepEqual(prices, { free:0, pro:5000, business:10000, single:490 });
+  assert.deepEqual(prices, { free:0, pro:1990, business:4990, single:150 });
   for (const plan of ['pro','business']) {
     const { fields } = testPaymentForm({ merchantId:'test', signingKey:'fixture', plan });
     assert.equal(fields.pg_amount, String(prices[plan]));
@@ -77,4 +77,11 @@ test('English local checks preserve quotes and respect threshold boundaries', ()
     { id: 'LC-88', quote: 'Annual paid leave is 20 calendar days' },
     { id: 'LC-36', quote: 'Probationary period of 6 months' },
   ]);
+});
+
+test('masking hides names, ID numbers and addresses but keeps contract terms', () => {
+  const out = redact('Наймодатель Иванов Иван Иванович, удостоверение № 045678912, адрес: ул. Абая, д. 12, кв. 34. Подпись: Петров П.П. Жалға беруші Сейтқали Айгүл Нұрланқызы, Достық даңғылы, 12-үй.');
+  for (const leak of ['Иванов', 'Иванович', '045678912', 'Абая', '12, кв', 'Петров', 'Айгүл', 'Достық', '12-үй']) assert.ok(!out.includes(leak), leak);
+  const terms = 'Аренда 230 000 ₸ в месяц. Договор № 15 от 01.02.2027. Пеня 0,5% в день. Статья 540 ГК РК. Испытательный срок 3 месяца.';
+  assert.equal(redact(terms), terms);
 });
