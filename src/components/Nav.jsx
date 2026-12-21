@@ -77,8 +77,6 @@ export default function Nav() {
           <a href={toHref("/#how")} aria-current={section === 'how' ? 'location' : undefined} onClick={goSection('how')}>{t('nav.how')}</a>
           <a href={toHref("/#law")} aria-current={section === 'law' ? 'location' : undefined} onClick={goSection('law')}>{t('nav.law')}</a>
           <Link aria-current={path === '/templates' ? 'location' : current('/create')} to="/create">{t('nav.create')}</Link>
-          <Link aria-current={current('/pricing')} to="/pricing">{l('pricing')}</Link>
-          <Link aria-current={current('/account')} to="/account">{l('account')}</Link>
         </nav>
         <div className="nav-right">
           <LangSwitch />
@@ -86,10 +84,11 @@ export default function Nav() {
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d={expanded ? 'M4 4l12 12M4 16L16 4' : 'M2 5h16M2 10h16M2 15h16'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
           </button>
           {expanded && <nav id="all-links" className="card menu-pop">
-            <Link aria-current={current('/account')} to="/account">{l('account')} ↗</Link>
             <Link aria-current={current('/scan')} to="/scan">{t('nav.cta')}</Link>
-            <Link aria-current={current('/create')} to="/create">{t('nav.create')}</Link>
-            {['templates','compare','pricing'].map(key => <Link key={key} aria-current={current('/'+key)} to={'/'+key}>{l(key)}</Link>)}
+            <a className="menu-narrow" href={toHref("/#how")} onClick={goSection('how')}>{t('nav.how')}</a>
+            <a className="menu-narrow" href={toHref("/#law")} onClick={goSection('law')}>{t('nav.law')}</a>
+            <Link className="menu-narrow" aria-current={current('/create')} to="/create">{t('nav.create')}</Link>
+            {['templates','compare','pricing','account'].map(key => <Link key={key} aria-current={current('/'+key)} to={'/'+key}>{l(key)}</Link>)}
             <Link aria-current={current('/privacy')} to="/privacy">{t('nav.privacy')}</Link>
             <Link aria-current={current('/terms')} to="/terms">{l('terms')}</Link>
           </nav>}
