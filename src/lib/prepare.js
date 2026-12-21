@@ -78,7 +78,7 @@ export async function preparePdf(file, maxPages) {
       pages.push(line.replace(/[ \t]+\n/g, '\n').trim());
     }
     const text = pages.join('\n\n');
-    if (readable(text)) return { text: redact(text) };
+    if (pages.every(page => page.length > 0) && readable(text)) return { text: redact(text) };
 
     const images = [];
     for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {

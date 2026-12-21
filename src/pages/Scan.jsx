@@ -45,6 +45,7 @@ function Input({ onResult, onSample, history, setHistory }) {
   useEffect(() => () => abortRef.current?.abort(), []);
 
   const addFiles = async list => {
+    if (preparing || editing !== null) return;
     setError(''); setWarned(false);
     const incoming = Array.from(list || []);
     const next = [...items];
@@ -60,21 +61,20 @@ function Input({ onResult, onSample, history, setHistory }) {
           const text = redact(await f.text());
           next.push({ source, kind: 'text', text, file: textFile(text, f.name), label: f.name });
         } else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-          try {
-            const out = await preparePdf(f, MAX_FILES - next.length);
-            if (out.text) next.push({ source, kind: 'text', text: out.text, file: textFile(out.text, f.name), label: f.name });
-            else {
-              out.images.forEach((file, i) => next.push({ source, kind: 'image', maskable: true, file, label: `${f.name} · ${i + 1}` }));
-              if (out.pages > out.images.length) setError(t('err.too_many_files'));
-            }
-          } catch {
-            next.push({ source, kind: 'raw', file: f, label: f.name });
+          const out = await preparePdf(f, MAX_FILES - next.length);
+          if (out.text) {
+            next.push({ source, kind: 'text', text: out.text, file: textFile(out.text, f.name), label: f.name });
+          } else if (out.pages > out.images.length) {
+            setError(t('err.too_many_files'));
+          } else {
+            out.images.forEach((file, i) => next.push({ source, kind: 'image', file, label: `${f.name} · ${i + 1}` }));
           }
         } else {
-          try { next.push({ source, kind: 'image', maskable: true, file: await cleanImage(f), label: f.name }); }
-          catch { next.push({ source, kind: 'image', maskable: false, file: f, label: f.name }); }
+          next.push({ source, kind: 'image', file: await cleanImage(f), label: f.name });
         }
       }
+    } catch {
+      setError(l('', 'Не удалось обработать файл. Оригинал не будет отправлен. Попробуй другой формат.', 'Could not prepare this file. The original will not be sent. Try another format.', 'Файлды өңдеу мүмкін болмады. Түпнұсқа жіберілмейді. Басқа форматты қолданып көріңіз.'));
     } finally {
       setItems(next);
       setPreparing(false);
@@ -149,7 +149,7 @@ function Input({ onResult, onSample, history, setHistory }) {
               <strong>{t('scan.drop.h')}</strong>
               <span className="muted small">{t('scan.drop.p')}</span>
               <span className="btn btn-ink btn-sm">{t('scan.drop.btn')}</span>
-              <input ref={fileRef} type="file" hidden multiple accept="image/*,.pdf,.txt,.heic,.heif,application/pdf,text/plain"
+              <input ref={fileRef} disabled={preparing} type="file" hidden multiple accept="image/*,.pdf,.txt,.heic,.heif,application/pdf,text/plain"
                 onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
             </div>
           ) : (
@@ -174,14 +174,13 @@ function Input({ onResult, onSample, history, setHistory }) {
                   <span className="files-n mono">{String(i + 1).padStart(2, '0')}</span>
                   <span className="files-name">{items[i].label}
                     <span className={`files-state small ${items[i].kind === 'text' || items[i].masked ? 'is-safe' : ''}`}>{
-                      items[i].kind === 'text' ? l('', '✓ Текст, личные данные скрыты', '✓ Text, personal data masked', '✓ Мәтін, жеке деректер жасырылды')
+                      items[i].kind === 'text' ? l('', 'Проверь скрытие данных в тексте', 'Review the masked text', 'Жасырылған мәтінді тексеріңіз')
                       : items[i].masked ? l('', '✓ Данные закрашены', '✓ Data covered', '✓ Деректер боялды')
-                      : items[i].maskable ? l('', 'Данные не закрашены', 'Data not covered', 'Деректер боялмаған')
-                      : l('', 'Не открывается в браузере — закрой данные до загрузки', 'Cannot open in the browser — cover data before upload', 'Браузерде ашылмайды — деректерді алдын ала жабыңыз')}</span>
+                      : l('', 'Данные не закрашены', 'Data not covered', 'Деректер боялмаған')}</span>
                   </span>
-                  {items[i].maskable && <button type="button" className="textbtn" onClick={() => setEditing(i)}>{items[i].masked ? l('', 'Ещё', 'More', 'Тағы') : l('', 'Скрыть данные', 'Hide data', 'Деректерді жасыру')}</button>}
+                  {items[i].kind === 'image' && <button type="button" disabled={preparing} className="textbtn" onClick={() => setEditing(i)}>{items[i].masked ? l('', 'Ещё', 'More', 'Тағы') : l('', 'Скрыть данные', 'Hide data', 'Деректерді жасыру')}</button>}
                   <span className="muted small mono">{fmtSize(f.size)}</span>
-                  <button type="button" className="iconbtn" aria-label={t('scan.remove')} onClick={() => { setItems(items.filter((_, j) => j !== i)); setWarned(false); }}>×</button>
+                  <button type="button" className="iconbtn" disabled={preparing} aria-label={t('scan.remove')} onClick={() => { setItems(items.filter((_, j) => j !== i)); setWarned(false); }}>×</button>
                 </li>
               ))}
             </ul>
@@ -251,7 +250,7 @@ function Input({ onResult, onSample, history, setHistory }) {
                     <strong>{h.analysis.summary?.title || h.label}</strong>
                     <span className="muted small mono">{new Date(h.createdAt).toLocaleDateString()} · {h.analysis.flags?.length || 0} ⚑</span>
                   </button>
-                  <button type="button" className="iconbtn" aria-label={t('scan.remove')} onClick={() => setHistory(removeFromHistory(h.id))}>×</button>
+                  <button type="button" className="iconbtn" disabled={preparing} aria-label={t('scan.remove')} onClick={() => setHistory(removeFromHistory(h.id))}>×</button>
                 </li>
               ))}
             </ul>

@@ -48,7 +48,11 @@ async function uploadBody(files) {
     throw err;
   }
   const fd = new FormData();
-  for (const f of ready) fd.append('files', f, f.name);
+  // Original filenames can contain a full name or ID number.
+  ready.forEach((file, index) => {
+    const suffix = file.type === 'image/jpeg' ? 'jpg' : 'txt';
+    fd.append('files', file, `document-${index + 1}.${suffix}`);
+  });
   return fd;
 }
 
