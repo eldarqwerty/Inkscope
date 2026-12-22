@@ -1,85 +1,83 @@
-# Inkscope
+<p align="center"><img src="public/favicon.svg" width="64" height="64" alt=""></p>
 
-Contract review for Kazakhstan in English (default) and Russian. Start with the [English pitch](PITCH.en.md), [buyer and pricing assumptions](PRICING.md) and [evaluation protocol](evaluation/README.md).
+<h1 align="center">Inkscope</h1>
 
-Use Node 20.19+ or 22.12+. Run `npm ci`, copy `.env.example` to `.env`, then run `npm run build` and `npm start`. Open `/en/scan?sample=loan` for the prepared demo. Set `GEMINI_API_KEY` on the server for live analysis, follow-up questions and AI-assisted form filling. Run `npm test` for regression checks.
+<p align="center">How much could one clause cost you?</p>
 
-См. [инструкцию по бесплатной бете](BETA.md) для подключения аккаунтов, лимитов и тестовых интеграций.
-Проверяет договоры аренды, трудовые договоры и микрокредиты по законам Казахстана. Объясняет на английском или русском.
+<p align="center">
+  <a href="https://inkscope-kz.vercel.app/en/scan?sample=rent&amp;snow=0"><strong>Try the rental demo</strong></a> ·
+  <a href="https://inkscope-kz.vercel.app/ru/scan?sample=rent&amp;snow=0">Русский</a> ·
+  <a href="https://inkscope-kz.vercel.app/kz/scan?sample=rent&amp;snow=0">Қазақша</a> ·
+  <a href="PITCH.en.md">90-second pitch</a>
+</p>
 
-## Запуск локально
+Inkscope helps people in Kazakhstan review a lease, employment agreement or microloan before signing. A reader can trace a warning to the contract, check the arithmetic and compare revised wording. The beta is free. Reports provide information, and important decisions still need professional advice.
 
-```bash
-npm install
-cp .env.example .env   # вставь GEMINI_API_KEY
+[![Rental demo showing the first month plus deposit and a ten-day late fee](docs/rent-en.png)](https://inkscope-kz.vercel.app/en/scan?sample=rent&snow=0)
+
+## A one-minute walkthrough
+
+The [fictional lease](https://inkscope-kz.vercel.app/en/scan?sample=rent&snow=0) comes with a prepared report. It runs without a Gemini key or an account.
+
+1. **Find the cost.** Open **View clauses** under the penalty. Clause 6.1 charges 2% of the monthly rent per day. At 220,000 ₸ per month, that comes to 44,000 ₸ over ten days. Legal caps and other terms can change what someone actually owes.
+2. **Change the delay.** Move the slider to eleven days. The estimate rises to 48,400 ₸. The browser performs the calculation.
+3. **Test a revision.** Open **Fix & recheck**, expand the fifth proposal and select **Apply to copy**. Choose **Recheck wording**. The comparison finds the proposed clause and shows which original passages remain. A changed clause may still carry risk.
+
+Two more examples cover a [4,500 ₸ loan fee](https://inkscope-kz.vercel.app/en/scan?sample=loan&snow=0) and [employment terms](https://inkscope-kz.vercel.app/en/scan?sample=job&snow=0). All three examples have English, Russian and Kazakh versions.
+
+## How a live check works
+
+```mermaid
+flowchart TD
+  input["Text, PDF or photo in the browser"] --> prep["Mask text or manually cover sensitive image areas"]
+  prep -->|User submits| api["Express API on Vercel"]
+  api -->|Prepared content| ai["Google Gemini API"]
+  ai -->|Proposed findings and excerpts| verify["Server checks article IDs and financial inputs"]
+  verify -->|Also matches quotes when source text is available| report["Report in the browser"]
+  report --> local["Calculate scenarios and compare revisions locally"]
+  local -->|Optional new AI check| api
+```
+
+| What to inspect | Implementation and limits |
+| --- | --- |
+| Sources | The server restricts linked article IDs to a [curated set of 25 references](shared/kzLaw.js). An allowed ID can still point to an inapplicable rule. |
+| Evidence | [Quote matching](shared/evidence.js) tolerates whitespace and typography differences. For text submissions, the API removes unmatched excerpts and marks linked claims as uncertain. Compare scan and photo excerpts with the original yourself. |
+| Calculations | [Financial terms](shared/impact.js) require numeric evidence. The model identifies the terms. Code checks the inputs and calculates the amounts. An omitted result can mean insufficient evidence. |
+| Revisions | [Local edits](shared/revision.js) require a unique excerpt for automatic replacement. Readers can review the differences and download proposals. |
+| Without Gemini | The three prepared examples, [local employment rules](shared/rules.js), manual lease drafting, the calculator and version comparison remain available. New AI reports, follow-up answers and extracting lease terms from a description require Gemini. |
+
+## Privacy and limits
+
+Use fictional documents for demonstrations. Avoid personal, confidential or restricted material.
+
+- The browser masks common identifiers in text and readable PDFs. Users must cover sensitive areas in photos and scanned pages manually. [Masking](shared/privacy.js) can miss details.
+- Live analysis sends the prepared content through the [API](server/index.js) to Gemini. Each follow-up resends the relevant content. Processing may take place outside Kazakhstan.
+- The app processes uploaded files in memory for the request. [Optional history](src/lib/history.js) saves up to 20 reports, including available source text, in the browser. Other users of that browser profile could read them.
+- Read the [privacy notice](https://inkscope-kz.vercel.app/en/privacy) and [Gemini API terms](https://ai.google.dev/gemini-api/terms), including age and data-use restrictions, before planning a deployment.
+
+## Evidence and open questions
+
+The [automated tests](test/) check software behavior, including all nine localized examples and mocked API responses. Independent legal accuracy and user outcomes remain unmeasured.
+
+The [study protocol](evaluation/README.md) proposes an independent review of 30 contracts and a separate exercise with 20 students. It includes scoring scripts and a plan to check legal sources. The [pricing hypotheses](PRICING.md) cover occasional users, rental professionals and university workshops. No payment is required in the beta.
+
+## Run locally
+
+Use Node.js 22.12+ or a compatible newer release. Run these commands from the repository root.
+
+```sh
+npm ci
 npm run build
-npm start              # http://localhost:3000
+npm start
 ```
 
-Режим разработки с горячей перезагрузкой: `npm run dev`, затем открой http://localhost:5173.
+Open the [local rental demo](http://localhost:3000/en/scan?sample=rent&snow=0). For live analysis, copy `.env.example` to `.env`, set `GEMINI_API_KEY` on the server and restart. Keep secrets out of Git and client-side variables.
 
-Без `GEMINI_API_KEY` всё работает, кроме реальной проверки и вопросов к договору. Три примера (аренда, первая работа, микрокредит) посчитаны заранее, поэтому работают даже без интернета. Это запасной вариант для демо на питче.
+| Command | Purpose |
+| --- | --- |
+| `npm run dev` | Start Vite and the API in development mode |
+| `npm test` | Run the Node test suite without a live model |
+| `npm run check` | Check server syntax and build the production client |
+| `npm run build:static` | Build a static demo in `dist-static/` with live AI calls disabled |
 
-## Структура
-
-```
-server/index.js     Express API: /api/analyze, /api/ask, /api/health; отдаёт собранный фронтенд
-shared/kzLaw.js     База из 25 статей законов РК (ТК, ГК, Закон о МФО), сверенных с adilet.zan.kz 08.12.2026
-src/                React + Vite, GSAP (ScrollTrigger, SplitText), обычный нативный скролл
-  pages/Landing.jsx   лендинг
-  pages/Scan.jsx      загрузка / вставка текста / примеры / история
-  pages/Results.jsx   результат: вердикт, риски со статьями, текст договора с подсветкой, вопросы
-  pages/Privacy.jsx   страница приватности
-  samples.js          3 демо-договора и готовые результаты на 2 языках
-  i18n.jsx            все тексты интерфейса EN / RU
-```
-
-## Как работают ссылки на закон
-
-Модель получает список разрешённых статей по id (`LC-36`, `MF-6`, …) и может ссылаться только на них. Сервер проверяет каждый `lawRefId` и выбрасывает всё, чего нет в базе. Это ограничивает ссылки в карточках. Модель всё ещё может ошибиться в пояснении или применить неподходящую статью. У каждого флага есть статус:
-
-- `violates`: противоречит закону;
-- `below_default`: законно, но хуже общего правила;
-- `unclear`: формулировку нужно проверить.
-
-Чтобы добавить статью, добавь запись в `shared/kzLaw.js`: текст должен совпадать с официальным на adilet.zan.kz.
-
-## Деплой
-
-**Бесплатно и всегда онлайн: Vercel** (рекомендуем). Сайт раздаётся с CDN, API работает как serverless-функция (`api/index.js`), всё уже настроено в `vercel.json`. Ничего не засыпает.
-
-1. Залей проект в репозиторий на GitHub (без `node_modules`, `dist`, `.env`).
-2. На vercel.com зайди через GitHub → **Add New → Project** → выбери репозиторий. Framework: Other. Остальные настройки возьмутся из `vercel.json`.
-3. В **Environment Variables** добавь:
-   - `GEMINI_API_KEY`: ключ с aistudio.google.com (бесплатный тариф подходит);
-   - `VITE_MAX_UPLOAD_MB` = `4`: на бесплатном Vercel запрос не может быть больше ~4,5 МБ. Фото сжимаются в браузере, так что 3–5 страниц проходят.
-4. Нажми **Deploy**. Адрес будет вида `inkscope.vercel.app`, а в Settings → Domains можно поменять имя.
-
-Ограничения бесплатного варианта:
-- Gemini free tier: лимит запросов в день (для демо хватает), и Google может использовать отправленные тексты для улучшения своих продуктов. Страница «Приватность» сейчас говорит именно это. Когда включите оплату, добавьте `VITE_AI_TIER=paid`, и текст сменится.
-- Vercel Hobby разрешён для некоммерческих проектов. Для школьного конкурса это подходит, а с выручкой нужен Pro.
-- Большой PDF-скан (больше 4 МБ) не пройдёт, приложение попросит прислать фото.
-
-**Платно: Render** по `render.yaml` (тариф Starter, около $7 в месяц, не засыпает, лимит файла 20 МБ).
-
-## Перед питчем
-
-- [ ] Включи биллинг для Gemini API (платный тариф). Только тогда верно утверждение на странице приватности, что Google не обучает модели на данных.
-- [ ] Прогони 10–20 реальных договоров, сверь флаги с юристом и запиши процент точности.
-- [ ] За 10 минут до выступления открой сайт, чтобы сервер проснулся.
-
-## Проверка перед показом
-
-Запусти `npm test` и `npm run check`. Тесты сверяют цитаты в девяти готовых отчётах и вызывают локальный API с имитацией Gemini. Для оценки качества модели нужна отдельная проверка на новых договорах. Сценарий выступления и план пилота собраны в [PITCH.md](PITCH.md).
-
-При вставке текста лимит составляет 60 000 символов. Сервер сверяет цитаты длиной от восьми символов с исходником, допуская различия в пробелах и переносах строк. Если совпадения нет, он убирает цитату и меняет статус вывода со статьёй на `unclear`. Для загруженных файлов цитаты нужно сверять вручную. Совпадение текста не гарантирует правильного толкования закона.
-
-История по умолчанию выключена. При её включении в браузере сохраняются результат и вставленный текст. При каждом вопросе браузер повторно отправляет текст или файлы в Gemini. Файлы доступны только в текущем отчёте.
-
-## Inkscope Pro · конструктор найма жилья
-
-Откройте `/en/create` или `/ru/create`. Язык документа соответствует языку интерфейса. В бета-версии плата не взимается. Кнопка заполнения примера и ручная форма работают без ключа, в том числе в статической сборке.
-
-При заполнении по описанию `POST /api/lease` принимает JSON с полем `description` до 1500 символов и передаёт описание Gemini. Сервис извлекает только плату, депозит, даты, день оплаты, условия по коммунальным услугам и животным. Проверяйте поля перед составлением. При повторном успешном распознавании прежние параметры аренды заменяются. Пользователь сам вносит остальные договорённости в поле дополнительных условий. Имена, адрес, дополнительные условия и правки в редакторе остаются в браузере. Перед уходом со страницы сохраните текст или распечатайте его.
-
-Шаблон в `shared/lease.js` рассчитан на наём квартиры в Казахстане. Ссылки на статьи ГК РК берутся из локальной базы. Семидневный возврат депозита и график платежей предложены как договорные условия. Конструктор не проверяет право собственности, необходимость регистрации, актуальность законодательства или правомерность внесённых правок. До коммерческого запуска нужна юридическая проверка шаблона.
+[Deployment and API notes in Russian](docs/SETUP.ru.md) · [Beta setup](BETA.md) · [Pitch in Russian](PITCH.md) · [Official legal sources](https://adilet.zan.kz/)
