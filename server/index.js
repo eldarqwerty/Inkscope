@@ -1,4 +1,5 @@
-import { financialTerms, impactKeys } from '../shared/impact.js';
+import { impactKeys } from '../shared/impact.js';
+import { contractTerms } from '../shared/amounts.js';
 import { reportFailure } from './metrics.js';
 import { account, countUsage, reserveCall } from './accounts.js';
 import { redact } from '../shared/privacy.js';
@@ -468,7 +469,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     const analysis = sanitizeAnalysis(raw, jurisdiction);
     const source = files.length ? '' : text;
     if (source) analysis.flags = groundFlags(source, analysis.flags);
-    analysis.financialTerms = financialTerms(analysis.summary.contractType, raw.financialTerms, source);
+    analysis.financialTerms = contractTerms(analysis.summary.contractType, raw.financialTerms, source);
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();

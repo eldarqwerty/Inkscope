@@ -1,6 +1,6 @@
 import { matchQuotes } from './evidence.js';
 
-const fields = {
+export const fields = {
   rent: ['rent', 'deposit', 'lateRent'],
   loan: ['principal', 'withheld', 'interest', 'term', 'lateLoan'],
   job: ['salary'],
@@ -13,7 +13,7 @@ const rates = new Set(['lateRent', 'lateLoan', 'interest']);
 // main check is structural: a second sentence about the late penalty means the simple
 // formula may not hold. Then no late-fee amount is shown, because an omitted number is
 // safer than a wrong one.
-const LATE = /(?<!\p{L})пен(?:я|и|ю|ей|е)(?!\p{L})|неустойк|опоздан|штрафн\S* санкц|late (?:fee|charge|payment)|penalt(?:y|ies)|өсімпұл|тұрақсыздық айыб/iu;
+export const LATE = /(?<!\p{L})пен(?:я|и|ю|ей|е)(?!\p{L})|неустойк|опоздан|штрафн\S* санкц|late (?:fee|charge|payment)|penalt(?:y|ies)|өсімпұл|тұрақсыздық айыб/iu;
 const FINE = /штраф|айыппұл/iu;
 const LIMIT = new RegExp([
   "(?:not|never|n't) (?:to )?exceed", 'no(?:t)? (?:be )?(?:more|greater|higher) than', '(?<!\\p{L})cap(?:s|ped)?(?!\\p{L})',
@@ -73,9 +73,10 @@ function parseAmount(key, literal, quote) {
   return null;
 }
 
-function parseToken(key, literal, quote, at) {
+export function parseToken(key, literal, quote, at) {
   const before = quote.slice(0, at);
-  const after = quote.slice(at + literal.length);
+  // "220 000,00" is a whole amount written with zero tiyn.
+  const after = quote.slice(at + literal.length).replace(rates.has(key) ? /$^/ : /^[.,]00(?!\d)/, '');
   if (/[\d.,−-]$|\d[ \u00a0\u202f]$/.test(before) || /^\d|^[.,]\d|^[ \u00a0\u202f]\d{3}/.test(after)) return null;
   if (rates.has(key)) {
     if (!/^\d{1,3}([.,]\d{1,6})?$/.test(literal) || !/^\s*%/.test(after)) return null;
@@ -94,11 +95,11 @@ function parseToken(key, literal, quote, at) {
       && /^\s+(?:calendar |календарн[а-я]+ |күнтізбелік )?(?:days?\b|день|дн|күн)/iu.test(after) ? Number(literal) : null;
   }
   if (!/(?:₸|\bKZT)\s*$/iu.test(before) &&
-      !/^\s*(?:\([^()\d]{1,120}\)\s*)?(?:₸|KZT\b|тенге|теңге)/iu.test(after)) return null;
+      !/^\s*(?:\([^()\d]{1,120}\)\s*)?(?:₸|KZT\b|тенге|теңге|tenge|тг(?!\p{L}))/iu.test(after)) return null;
   if (key === 'deposit' && !/deposit|депозит|обеспечительн|залог|кепіл/iu.test(quote)) return null;
   if (key === 'principal' && !/loan|principal|микрокредит|за[её]м|займ|қарыз|несие/iu.test(quote)) return null;
   if (key === 'withheld' && !/withheld|deducted|удерж|ұстала/iu.test(quote)) return null;
-  if (['rent', 'salary'].includes(key) && !/month|месяц|айына|ай сайын|айлық/iu.test(quote)) return null;
+  if (['rent', 'salary'].includes(key) && !/month|месяц|месячн|айына|ай сайын|айлық/iu.test(quote)) return null;
   if (!/^(?:\d+|\d{1,3}(?:[ ,\u00a0\u202f]\d{3})+)$/.test(literal)) return null;
   const value = Number(literal.replace(/[,\s]/g, ''));
   return value <= 1e10 ? value : null;
