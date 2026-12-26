@@ -69,3 +69,39 @@ test('compare wording with caution, including duplicates, removals and overlappi
 test('a newly introduced fee stands out across both tenge formats', () => {
   assert.deepEqual(changedAmounts('KZT 220,000', '220 000 ₸ and KZT 6,500'), [[], [6500]]);
 });
+
+test('no late-fee amount when the contract caps or delays the penalty', () => {
+  const rent = { ru: 'Арендная плата 220 000 тенге в месяц.', en: 'Rent is KZT 220,000 per month.', kk: 'Жалдау ақысы айына 220 000 теңге.' };
+  const rate = {
+    ru: 'Пеня составляет 2% от месячной арендной платы за каждый день просрочки',
+    en: 'The late fee is 2% of monthly rent per day',
+    kk: 'Өсімпұл кешіктірілген әр күн үшін айлық жалдау ақысының 2% құрайды',
+  };
+  const late = (lang, tail, quoteTail = '') => {
+    const quote = rate[lang] + quoteTail;
+    const source = `1. ${rent[lang]} 6.1. ${rate[lang]}${tail}`;
+    const terms = financialTerms('rent', [
+      { key: 'rent', quote: rent[lang], literal: lang === 'en' ? '220,000' : '220 000' },
+      { key: 'lateRent', quote, literal: '2' },
+    ], source);
+    return scenarios(terms, 10).find(r => r.key === 'rentLate')?.amount;
+  };
+  for (const [lang, tail] of [
+    ['ru', ', но не более 10 000 тенге.'], ['ru', ' и не должна превышать 10 000 тенге.'], ['ru', ', максимальный размер 10 000 тенге.'],
+    ['en', ' and shall not exceed KZT 10,000.'], ['kk', ' және 10 000 теңгеден аспауы тиіс.'],
+  ]) {
+    assert.equal(late(lang, tail), undefined, 'cut quote: ' + tail);
+    assert.equal(late(lang, tail, tail), undefined, 'full quote: ' + tail);
+  }
+  for (const [lang, tail] of [
+    ['ru', '. 6.2. Общая сумма пени не может превышать 10 000 тенге.'], ['ru', '. 6.2. Общий размер ограничен суммой 10 000 тенге.'],
+    ['ru', '. 7. Споры решает суд. 8. Квартира с мебелью. 9. Два экземпляра. 10. Неустойка не\nвыше 10 000 тенге.'],
+    ['en', '. 6.2. Total penalties are capped at KZT 10,000.'], ['kk', '. 6.2. Өсімпұлдың жалпы сомасы 10 000 теңгеден артық болмауы керек.'],
+    ['ru', '. 6.2. В первые 3 дня пеня не начисляется.'], ['en', '. 6.2. Late fees stop after two weeks.'], ['ru', '. 6.2. Больше одной месячной платы пени не берётся.'],
+  ]) assert.equal(late(lang, tail), undefined, tail);
+  for (const [lang, tail] of [
+    ['ru', '. 7. Проживают не более 3 человек.'], ['ru', '. 7. Арендная плата повышается не более чем на 10% в год.'],
+    ['en', '. 7. No more than 3 people may live here.'], ['kk', '. 7. Пәтерде 3 адамнан артық тұруға болмайды.'],
+    ['ru', '. 7. Неустойка за досрочное расторжение 220 000 тенге.'],
+  ]) assert.equal(late(lang, tail), 44000, tail);
+});

@@ -8,6 +8,49 @@ const fields = {
 export const impactKeys = Object.values(fields).flat();
 const rates = new Set(['lateRent', 'lateLoan', 'interest']);
 
+// A cap or grace period changes what a late payment costs, and it often sits in a
+// different clause from the rate. People word caps in too many ways to list, so the
+// main check is structural: a second sentence about the late penalty means the simple
+// formula may not hold. Then no late-fee amount is shown, because an omitted number is
+// safer than a wrong one.
+const LATE = /(?<!\p{L})пен(?:я|и|ю|ей|е)(?!\p{L})|неустойк|опоздан|штрафн\S* санкц|late (?:fee|charge|payment)|penalt(?:y|ies)|өсімпұл|тұрақсыздық айыб/iu;
+const FINE = /штраф|айыппұл/iu;
+const LIMIT = new RegExp([
+  "(?:not|never|n't) (?:to )?exceed", 'no(?:t)? (?:be )?(?:more|greater|higher) than', '(?<!\\p{L})cap(?:s|ped)?(?!\\p{L})',
+  '(?<!no )maximum', 'ceiling', '(?<!\\p{L})(?<!without |no )limit(?:ed)?(?!\\p{L})', '(?<!\\p{L})up to (?:KZT|₸|\\d)',
+  'не (?:более|больше|свыше|выше)', 'не (?:\\p{L}+ )?превыш', 'максим', 'предел', 'потолок', 'лимит', '(?<!не |без )огранич',
+  'аспа(?:й|у)', 'артық (?:\\p{L}+ )?(?:емес|болма)', 'шекте(?:л|у)', 'шегі', 'ең (?:көп|жоғары)',
+].join('|'), 'iu');
+const GRACE = /grace period|льготн|не начисля|начиная с|(?<!\p{L})со? \p{L}+ дня|from (?:the )?(?:day|\w+ day)|after (?:the )?\w+ day|есептелмей|бастап/iu;
+const BENIGN_REST = /^\s*(?:просрочки|опоздания|of delay|overdue|late|кешіктіру\S*)(?!\p{L})/iu;
+const FIGURE = /\d[\d\s.,]*(?:₸|KZT|тенге|теңге|%|(?:calendar |business |календарн\S* |рабоч\S* )?(?:days?|дн|день|күн))|(?:₸|KZT)\s*\d/iu;
+const OTHER_SUBJECT = /аренд|депозит|залог|(?<!\p{L})rent(?!\p{L})|deposit|жалдау|кепіл/iu;
+const OTHER_PENALTY = /расторж|расторг|terminat|шартты \p{L}*\s*(?:тоқтат|бұз)/iu;
+
+export function penaltyLimited(quote, source = '') {
+  const flat = value => value.replace(/\s+/g, ' ').trim();
+  const rate = flat(quote);
+  const conditional = part => LIMIT.test(part) || GRACE.test(part);
+  if (conditional(rate)) return true;
+  const text = flat(source);
+  const at = text.indexOf(rate);
+  if (!text || at < 0) return false;
+
+  // Check the rest of the quoted sentence, then every other sentence.
+  const split = value => value.split(/(?<=[.;!?]) (?=[\p{Lu}\d•–-])/u).filter(part => /\p{L}/u.test(part));
+  const after = text.slice(at + rate.length);
+  const ownEnd = /[.;!?]$/.test(rate) ? 0 : (after.search(/[.;!?](?: (?=[\p{Lu}\d•–-])|$)/u) + 1 || after.length);
+  const rest = after.slice(0, ownEnd);
+  // The excerpt stopped mid-sentence: whatever follows may change the rate.
+  if (/\p{L}/u.test(rest.replace(BENIGN_REST, ''))) return true;
+
+  const following = split(after.slice(ownEnd));
+  if ([...split(text.slice(0, at)), ...following].some(part =>
+    (LATE.test(part) && !OTHER_PENALTY.test(part)) || (FINE.test(part) && conditional(part)))) return true;
+  // "The total may not exceed 10 000 ₸" right after the rate, without naming the penalty.
+  return following.slice(0, 2).some(part => LIMIT.test(part) && FIGURE.test(part) && !OTHER_SUBJECT.test(part));
+}
+
 // Read the literal token from the evidence. Only support simple KZT amounts,
 // percentages and whole days. Unclear terms are omitted from calculations.
 function parseAmount(key, literal, quote) {
@@ -68,6 +111,7 @@ export function financialTerms(type, entries, source) {
     const hit = matches[i];
     if (source && !hit) return;
     const excerpt = hit ? source.slice(hit.start, hit.end) : quote;
+    if (['lateRent', 'lateLoan'].includes(key) && penaltyLimited(excerpt, source)) return;
     const value = parseAmount(key, literal.trim(), quote);
     if (value !== null) terms[key] = { value, quote: excerpt, matched: Boolean(hit) };
   });
