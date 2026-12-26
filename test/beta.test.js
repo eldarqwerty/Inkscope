@@ -86,3 +86,8 @@ test('masking hides names, ID numbers and addresses but keeps contract terms', (
   const terms = 'Аренда 230 000 ₸ в месяц. Договор № 15 от 01.02.2027. Пеня 0,5% в день. Статья 540 ГК РК. Испытательный срок 3 месяца.';
   assert.equal(redact(terms), terms);
 });
+
+test('local employment rules read Kazakh wording', () => {
+  assert.deepEqual(checkTerms('Сынақ мерзімі 3 ай. Жұмыс аптасы 40 сағат. Жыл сайынғы ақылы еңбек демалысы 24 күнтізбелік күн.'), []);
+  assert.deepEqual(checkTerms('Сынақ мерзімі 6 айды құрайды. Жұмыс аптасы 48 сағат. Жыл сайынғы ақылы еңбек демалысы 18 күнтізбелік күн.').map(r => r.id), ['LC-68', 'LC-88', 'LC-36']);
+});

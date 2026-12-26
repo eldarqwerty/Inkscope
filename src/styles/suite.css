@@ -27,7 +27,7 @@
 .panel .textbtn { text-align:left; white-space:normal; }
 .panel .tag, .panel > .textbtn { justify-self:start; }
 .panel .danger { color:var(--red); }
-.price { font:550 clamp(1.8rem,3vw,2.8rem)/1.2 var(--serif); letter-spacing:-.04em; }
+.price { font:550 clamp(1.8rem,3vw,2.8rem)/1.2 var(--display); letter-spacing:-.04em; }
 .plan { align-content:stretch; grid-template-rows:auto auto 1fr auto; }
 .plan .tag { align-self:center; }
 .active-plan.card { background:var(--night); color:white; }

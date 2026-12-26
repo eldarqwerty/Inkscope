@@ -12,6 +12,7 @@ import express from 'express';
 import multer from 'multer';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { LAW_REFS, lawListForPrompt } from '../shared/kzLaw.js';
+import { alemEnabled, alemJson, alemModel } from './alem.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
@@ -152,6 +153,7 @@ let discovered = null;
 let discoveredAt = 0;
 const badModels = new Set();   // answered 404 on this instance: do not try again
 let lastGoodModel = '';
+const usedModel = new WeakMap(); // which model produced a reply, reported for evaluation runs
 
 function rankModel(id) {
   const kind = /flash-lite/.test(id) ? 2 : /flash/.test(id) ? 3 : /pro/.test(id) ? 1 : 0;
@@ -189,9 +191,16 @@ async function discoverModels() {
 }
 
 async function callModel(systemInstruction, parts, schema) {
+  // With an Alem key, text never falls back to Gemini: a silent switch would send it abroad.
+  if (alemEnabled() && parts.every(part => typeof part.text === 'string')) {
+    await reserveCall();
+    const out = await alemJson(systemInstruction, parts.map(part => part.text).join('\n\n'), schema, TIME_BUDGET_MS);
+    usedModel.set(out, alemModel());
+    return out;
+  }
   getAi();
   const deadline = Date.now() + TIME_BUDGET_MS;
-  const configured = [lastGoodModel, PRIMARY_MODEL, FALLBACK_MODEL].filter(m => m && !badModels.has(m));
+  const configured = [PRIMARY_MODEL, lastGoodModel, FALLBACK_MODEL].filter(m => m && !badModels.has(m));
   const queue = [...new Set(configured)];
   let discoveryDone = false;
   const addDiscovered = async () => {
@@ -218,6 +227,7 @@ async function callModel(systemInstruction, parts, schema) {
     try {
       const out = await generateJson(model, systemInstruction, parts, schema, timeout);
       lastGoodModel = model;
+      usedModel.set(out, model);
       return out;
     } catch (err) {
       if (err.code === 'rate_limited') throw err;
@@ -462,7 +472,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    res.json({ ...analysis, jurisdiction, lang });
+    res.json({ ...analysis, jurisdiction, lang, model: usedModel.get(raw) || '' });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
@@ -507,7 +517,7 @@ Answer only the contract question inside <question>, in ${LANGS[lang]}. Use only
 
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) });
+  res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) || alemEnabled() });
 });
 
 // Keep diagnostics off hosted deployments even when NODE_ENV is unset.

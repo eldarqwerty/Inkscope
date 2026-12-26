@@ -29,8 +29,7 @@ export async function drawRiskCard(analysis, t, lang) {
   const flags = analysis.flags.slice(0, 4);
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const sans = '"Onest Variable", system-ui, sans-serif';
-  const serif = '"Source Serif 4 Variable", Georgia, serif';
+  const sans = '"Golos Text Variable", system-ui, sans-serif';
 
   ctx.font = `500 30px ${sans}`;
   const blocks = flags.map(f => {
@@ -51,7 +50,7 @@ export async function drawRiskCard(analysis, t, lang) {
   const viol = analysis.flags.filter(f => f.lawStatus === 'violates').length;
   const issues = analysis.flags.length + (analysis.missing?.length || 0);
   const verdict = hi ? t('res.verdict.high') : issues ? t('res.verdict.medium') : t('res.verdict.low');
-  ctx.fillStyle = '#111318'; ctx.font = `600 64px ${serif}`;
+  ctx.fillStyle = '#111318'; ctx.font = `600 60px ${sans}`;
   wrap(ctx, verdict, W - P * 2).slice(0, 2).forEach((l, i) => ctx.fillText(l, P, 170 + i * 72));
 
   ctx.font = `500 28px ${sans}`; ctx.fillStyle = '#3A3D47';

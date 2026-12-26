@@ -98,11 +98,11 @@
 .verdict.is-high::before { background: var(--red); }
 .verdict.is-medium::before { background: var(--amber); }
 .verdict-main { display: grid; gap: 10px; justify-items: start; }
-.verdict-h { font-family: var(--serif); font-size: clamp(2.1rem, 4.5vw, 3.3rem); line-height: 1.02; letter-spacing: -0.03em; font-weight: 560; }
+.verdict-h { font-family: var(--display); font-size: clamp(2.1rem, 4.5vw, 3.3rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 620; }
 .verdict-title { font-weight: 650; font-size: 1.1rem; }
 .verdict-overview { color: var(--ink-2); max-width: 60ch; }
 .verdict-score { display: grid; gap: 10px; align-content: center; padding-left: 28px; border-left: 1.5px dashed var(--rule-2); }
-.verdict-num { font-family: var(--serif); font-size: clamp(4rem, 8vw, 6rem); line-height: 0.9; font-weight: 500; letter-spacing: -0.04em; }
+.verdict-num { font-family: var(--display); font-size: clamp(4rem, 8vw, 6rem); line-height: 0.9; font-weight: 500; letter-spacing: -0.04em; }
 .verdict.is-high .verdict-num { color: var(--red); }
 .verdict-numlabel { font-weight: 600; color: var(--ink-2); }
 .meter { display: flex; gap: 4px; height: 12px; border-radius: 999px; overflow: hidden; margin-top: 6px; }
@@ -136,7 +136,7 @@
 .flag.is-medium::before { background: #e39a12; }
 .flag-head { display: flex; justify-content: space-between; align-items: center; }
 .flag-n { font-size: 0.78rem; color: var(--muted); }
-.flag-title { font-family: var(--serif); font-size: 1.45rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; }
+.flag-title { font-family: var(--display); font-size: 1.45rem; line-height: 1.15; font-weight: 600; letter-spacing: -0.015em; }
 .flag-expl { color: var(--ink-2); }
 .quote { margin: 0; display: grid; gap: 6px; }
 .quote-cap, .flag-sublabel { font-family: var(--sans); font-size: 0.78rem; font-weight: 650; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); display: flex; align-items: center; gap: 10px; }

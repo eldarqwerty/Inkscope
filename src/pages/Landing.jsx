@@ -4,7 +4,6 @@ import SplitReveal from '../components/SplitReveal.jsx';
 import Reveal from '../components/Reveal.jsx';
 import CountUp from '../components/CountUp.jsx';
 import SpotlightCard from '../components/SpotlightCard.jsx';
-import Signature from '../components/Signature.jsx';
 import { isHolidaySeason } from '../lib/season.js';
 import CheckedOn from '../components/CheckedOn.jsx';
 import LawChip from '../components/LawChip.jsx';
@@ -310,11 +309,8 @@ function FinalCta() {
   return (
     <section className="final">
       <div className="wrap final-inner">
-        <div className="final-copy">
-          <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
-          <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
-        </div>
-        <Signature />
+        <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
+        <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
       </div>
     </section>
   );
