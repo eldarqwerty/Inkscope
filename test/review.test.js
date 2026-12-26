@@ -105,3 +105,10 @@ test('no late-fee amount when the contract caps or delays the penalty', () => {
     ['ru', '. 7. Неустойка за досрочное расторжение 220 000 тенге.'],
   ]) assert.equal(late(lang, tail), 44000, tail);
 });
+
+test('amounts survive a different number format but never a different number', () => {
+  const quote = 'Плата составляет 220 000 тенге в месяц.';
+  const rent = literal => financialTerms('rent', [{ key: 'rent', literal, quote }], quote).rent?.value;
+  for (const literal of ['220 000', '220000', '220,000', '220 000 тенге', '220\u00a0000 ₸']) assert.equal(rent(literal), 220000, literal);
+  for (const literal of ['22000', '2200000', '20 000', '220', '000', '220 000 USD', '-220000', '220000.5']) assert.equal(rent(literal), undefined, literal);
+});

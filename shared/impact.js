@@ -51,6 +51,16 @@ export function penaltyLimited(quote, source = '') {
   return following.slice(0, 2).some(part => LIMIT.test(part) && FIGURE.test(part) && !OTHER_SUBJECT.test(part));
 }
 
+// Models often return "220000" or "220 000 тенге" for a quoted "220 000". Take the figure
+// as the quote writes it. A figure that the quote does not contain is still rejected.
+function literalInQuote(literal, quote) {
+  if (quote.includes(literal) && /^[\d.,\s]+$/.test(literal)) return literal;
+  const digits = literal.replace(/₸|KZT|тенге|теңге|[\s,]/giu, '');
+  if (!/^\d{4,}$/.test(digits)) return literal;
+  const tokens = quote.match(/\d{1,3}(?:[ ,\u00a0\u202f]\d{3})+(?!\d)|\d+/g) || [];
+  return tokens.find(token => token.replace(/[\s,]/g, '') === digits) || literal;
+}
+
 // Read the literal token from the evidence. Only support simple KZT amounts,
 // percentages and whole days. Unclear terms are omitted from calculations.
 function parseAmount(key, literal, quote) {
@@ -112,7 +122,7 @@ export function financialTerms(type, entries, source) {
     if (source && !hit) return;
     const excerpt = hit ? source.slice(hit.start, hit.end) : quote;
     if (['lateRent', 'lateLoan'].includes(key) && penaltyLimited(excerpt, source)) return;
-    const value = parseAmount(key, literal.trim(), quote);
+    const value = parseAmount(key, literalInQuote(literal.trim(), quote), quote);
     if (value !== null) terms[key] = { value, quote: excerpt, matched: Boolean(hit) };
   });
   return terms;
