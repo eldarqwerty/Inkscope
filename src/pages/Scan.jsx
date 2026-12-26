@@ -40,6 +40,7 @@ function Input({ onResult, onSample, history, setHistory }) {
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
+  const cameraRef = useRef(null);
   const abortRef = useRef(null);
 
   useEffect(() => () => abortRef.current?.abort(), []);
@@ -136,7 +137,7 @@ function Input({ onResult, onSample, history, setHistory }) {
             <button type="button" role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'is-on' : ''} onClick={() => setTab('text')}>{t('scan.tab.text')}</button>
           </div>
 
-          {tab === 'file' ? (
+          {tab === 'file' ? (<>
             <div
               className={`drop ${drag ? 'is-drag' : ''}`}
               onDragOver={e => { e.preventDefault(); setDrag(true); }}
@@ -156,7 +157,11 @@ function Input({ onResult, onSample, history, setHistory }) {
               <input ref={fileRef} disabled={preparing} type="file" hidden multiple accept="image/*,.pdf,.txt,.heic,.heif,application/pdf,text/plain"
                 onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
             </div>
-          ) : (
+            {/* Phones only: a plain one-photo field asks for the rear camera directly. */}
+            <button type="button" className="btn btn-ghost take-photo" disabled={preparing} onClick={() => cameraRef.current?.click()}>{l('', 'Сфотографировать страницу', 'Take a photo of a page', 'Бетті суретке түсіру')}</button>
+            <input ref={cameraRef} disabled={preparing} type="file" hidden accept="image/*" capture="environment"
+              onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
+          </>) : (
             <div className="paste">
               <textarea aria-label={t('scan.tab.text')} aria-invalid={tooLong} value={text} onChange={e => setText(e.target.value)} placeholder={t('scan.paste.ph')} rows={12} />
               <span className="paste-count mono">{text.trim().length.toLocaleString()} / {TEXT_LIMIT.toLocaleString()} {t('scan.chars')}</span>

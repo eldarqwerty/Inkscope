@@ -317,3 +317,6 @@
 .mask-area img { display: block; max-width: min(100%, 1100px); max-height: calc(100dvh - 140px); width: auto; height: auto; pointer-events: none; }
 .mask-box { position: absolute; background: #000; outline: 2px solid var(--gold, #ffc83d); }
 .mask-box.is-draft { background: rgba(0,0,0,.6); }
+
+.take-photo { display: none; width: 100%; margin-top: 12px; }
+@media (hover: none) and (pointer: coarse) { .take-photo { display: inline-flex; justify-content: center; } }
