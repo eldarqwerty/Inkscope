@@ -29,3 +29,11 @@ Run `python3 scripts/score-students.py private/student-pilot.csv`. Use 0 or 1 fo
 ## Reviewing changes
 
 Collect full official article extracts in UTF-8 text files named by reference ID, for example `LC-68.txt`. Keep one folder per review date. Run `node scripts/compare-laws.mjs reviewed-folder candidate-folder`. The script ignores whitespace changes and flags differences or missing extracts with source links and a nonzero exit status. It requires both snapshots and cannot detect a new article outside the curated list. Have the reviewer check effective dates before updating the rules.
+
+## Synthetic contracts
+
+Run `node scripts/make-contracts.mjs` for 10,000 fictional Russian-language contracts, 1,000 in each of ten categories: housing and commercial leases, sales of homes, cars and goods, employment, microloans, private loans, services and works. The output goes to `evaluation/contracts/`, which stays out of Git. The same seed always gives the same files.
+
+Each record lists the planted risks with the exact clause, the reference IDs from the curated base and the amounts. About a quarter have no planted risk. Only leases, employment and microloans have specific articles in the base, so most risks in the other categories have an empty `lawRefIds`.
+
+The wording comes from templates and the labels have not been reviewed by a lawyer. Use the files to test software and find missed clauses. They do not replace the 30 real contracts above, and results on them are not evidence of legal accuracy.
