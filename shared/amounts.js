@@ -47,7 +47,8 @@ const MONEY_KEYS = {
   deposit: { subject: DEPOSIT, other: any(RENT, /месячн\S* плат/iu), drop: any(LATE, FINE) },
   salary: { subject: /(?<!\p{L})оклад\S*|заработн\S* плат\S*|зарплат\S*|salary|(?<!\p{L})wages?(?!\p{L})|жалақы\S*|айлықақы\S*/iu, monthly: true, drop: any(LATE, FINE, ENDING) },
   principal: { subject: LOAN, needs: GRANT, drop: any(LATE, FINE, ENDING, FEE, DEPOSIT, /стоимост|collateral|pledge/iu) },
-  withheld: { subject: FEE, needs: CUT, drop: any(LATE, FINE, ENDING) },
+  // "удерживает из суммы микрокредита сбор 5 000": where the fee is taken from, not another sum.
+  withheld: { subject: FEE, needs: CUT, source: /(?<!\p{L})(?:из|от|from) (?:the )?(?:(?:сумм\S*|выдаваем\S*) )*(?:микрокредита|займа|кредита|(?:micro)?loan(?: amount)?)(?!\p{L})/iu, drop: any(LATE, FINE, ENDING) },
 };
 // Percentages and days: parseToken already demands the full daily formula or a day count.
 const PLAIN_KEYS = {
@@ -102,7 +103,8 @@ function attached(rule, text, at, length) {
   for (const m of text.matchAll(all(rule.subject))) {
     const end = m.index + m[0].length;
     const [from] = partBounds(text, m.index);
-    if (NOT_THE_SUM.test(text.slice(from, m.index)) || EXTRA.test(text.slice(from, m.index))) continue;
+    const lead = rule.source ? text.slice(from, m.index).replace(rule.source, ' ') : text.slice(from, m.index);
+    if (NOT_THE_SUM.test(lead) || EXTRA.test(lead)) continue;
     if (end <= at && !/[,;.]\s/.test(text.slice(end, at)) && neutral(text.slice(end, at))) return true;
     // "вносит 100 000 тенге депозита", "KZT 220,000 each month as rent"
     if (m.index >= at + length) {
