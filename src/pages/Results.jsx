@@ -191,7 +191,7 @@ function Ask({ a, attachments }) {
     setBusy(true);
     try {
       const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText, files: attachments });
-      setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote }]);
+      setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote, law: res.lawRefId }]);
     } catch (e) {
       const offline = ['network', 'ai_not_configured', 'ai_key_invalid', 'static'].includes(e.code);
       const key = `err.${e.code}`;
@@ -215,6 +215,7 @@ function Ask({ a, attachments }) {
             <div key={i} className={`msg msg-${m.role} ${m.error ? 'is-error' : ''}`}>
               <p>{m.text}</p>
               {m.quote && <blockquote><mark className="hl hl-low">{m.quote}</mark></blockquote>}
+              {m.law && <LawChip id={m.law} />}
             </div>
           ))}
           {busy && <div className="msg msg-bot is-typing"><span /><span /><span /></div>}
@@ -290,6 +291,8 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
       {a.sampleId && <p className="note-sample">{t('res.sampleNote')}</p>}
 
+      {a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем результат поиска по базе законов.', 'The AI did not answer. These are the results of a search in the law base.', 'ЖИ жауап бермеді. Заң базасынан іздеу нәтижесі көрсетілген.')}</p>}
+
       <Verdict a={a} />
       <Review key={a.sampleId ? a.sampleId + a.lang : "report"} analysis={a} />
       <Ledger a={a} />
@@ -305,6 +308,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
               <span>{t('res.evidence')}</span>
             </div>
           )}
+          {a.lawSearch && <p className="muted small">{labels('', `Поиск по базе законов: подошло статей ${a.lawSearch.found} из ${a.lawSearch.total}`, `Law base search: ${a.lawSearch.found} of ${a.lawSearch.total} articles matched`, `Заң базасынан іздеу: ${a.lawSearch.total} баптың ${a.lawSearch.found} сәйкес келді`)}</p>}
           <div className="flags">
             {a.flags.map((f, i) => (
               <FlagCard key={i} selected={selected === i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />

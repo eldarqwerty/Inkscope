@@ -91,6 +91,24 @@ export async function askContract({ question, lang, contractText, files }) {
   return result;
 }
 
+export async function paymentsEnabled() {
+  if (STATIC) return false;
+  try { return (await parse(await fetch(`${API}/api/pay`))).enabled === true; } catch { return false; }
+}
+
+// Opens the payment page of Freedom Pay. Card details are entered there, never here.
+export async function openCheckout(plan, lang) {
+  const { url, method, fields } = await parse(await fetch(`${API}/api/pay`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, lang }),
+  }));
+  const form = Object.assign(document.createElement('form'), { action: url, method });
+  for (const [name, value] of Object.entries(fields)) {
+    form.append(Object.assign(document.createElement('input'), { type: 'hidden', name, value }));
+  }
+  document.body.append(form);
+  form.submit();
+}
+
 // Wake a sleeping backend (free hosting) while the visitor reads the landing page.
 export function warmUp() {
   if (STATIC) return;

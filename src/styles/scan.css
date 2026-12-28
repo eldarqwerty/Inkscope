@@ -98,7 +98,7 @@
 .verdict.is-high::before { background: var(--red); }
 .verdict.is-medium::before { background: var(--amber); }
 .verdict-main { display: grid; gap: 10px; justify-items: start; }
-.verdict-h { font-family: var(--display); font-size: clamp(2.1rem, 4.5vw, 3.3rem); line-height: 1.08; letter-spacing: -0.03em; font-weight: 620; }
+.verdict-h { font-family: var(--display); font-size: clamp(2.1rem, 4.5vw, 3.3rem); line-height: 1.1; letter-spacing: -0.015em; font-weight: 640; }
 .verdict-title { font-weight: 650; font-size: 1.1rem; }
 .verdict-overview { color: var(--ink-2); max-width: 60ch; }
 .verdict-score { display: grid; gap: 10px; align-content: center; padding-left: 28px; border-left: 1.5px dashed var(--rule-2); }

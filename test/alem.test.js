@@ -35,11 +35,18 @@ test('with an Alem key text goes only to Alem, even when Alem fails', async t =>
   assert.equal(report.flags[1].quote, '');
   assert.ok(!model.mock.calls[0].arguments[1].body.includes('Иванович'));
 
+  const ask = () => {
+    const body = new FormData();
+    body.append('question', 'Какой срок?'); body.append('contractText', source);
+    return request(`http://127.0.0.1:${server.address().port}/api/ask`, { method: 'POST', body });
+  };
+  // A question reports the reason. A check still gets a report, made by the local law search.
   for (const [status, code] of [[429, 'ai_busy'], [500, 'ai_busy'], [403, 'ai_key_invalid'], [400, 'ai_failed']]) {
     answer = () => new Response('{}', { status });
-    assert.equal((await (await analyze(source)).json()).error, code);
+    assert.equal((await (await ask()).json()).error, code);
+    assert.equal((await (await analyze(source)).json()).engine, 'search');
   }
   answer = () => Response.json({ choices: [{ message: { content: '{"isContract":true}' } }] });
-  assert.equal((await (await analyze(source)).json()).error, 'bad_response');
+  assert.equal((await (await ask()).json()).error, 'bad_response');
   assert.ok(model.mock.calls.every(call => String(call.arguments[0]).startsWith('https://llm.alem.ai/')));
 });

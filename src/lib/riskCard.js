@@ -29,7 +29,7 @@ export async function drawRiskCard(analysis, t, lang) {
   const flags = analysis.flags.slice(0, 4);
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d');
-  const sans = '"Golos Text Variable", system-ui, sans-serif';
+  const sans = '"Commissioner Variable", system-ui, sans-serif';
 
   ctx.font = `500 30px ${sans}`;
   const blocks = flags.map(f => {

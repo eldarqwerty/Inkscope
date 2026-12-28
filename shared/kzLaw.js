@@ -297,8 +297,8 @@ export function lawLabel(refId, lang = 'en') {
 }
 
 // Compact list for the model prompt (English, ids only, no URLs).
-export function lawListForPrompt() {
-  return Object.entries(LAW_REFS)
+export function lawListForPrompt(ids = Object.keys(LAW_REFS)) {
+  return Object.entries(LAW_REFS).filter(([id]) => ids.includes(id))
     .map(([id, r]) => `${id} | ${ACTS[r.act].name.en}, Article ${r.article} | ${r.rule.en}`)
     .join('\n');
 }
