@@ -17,7 +17,7 @@
 .hero-h1 em { color: var(--ink); background: linear-gradient(transparent 62%, var(--marker-soft) 62%, var(--marker-soft) 90%, transparent 90%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .hero-grid { display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); align-items: center; }
 .hero-h1 {
-  font-family: var(--display); font-weight: 660; letter-spacing: -0.018em; line-height: 1.08;
+  font-family: var(--display); font-weight: 640; letter-spacing: -0.035em; line-height: 1.04;
   font-size: clamp(2.9rem, 6.6vw, 5.6rem); margin-bottom: 26px;
 }
 .hero-h1 em { display: inline; }

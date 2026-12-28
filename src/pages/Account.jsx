@@ -1,7 +1,6 @@
 import { prices } from '../../shared/plans.js';
 import { useEffect, useRef, useState } from 'react';
-import { Link, useRouter } from '../lib/router.jsx';
-import { openCheckout, paymentsEnabled } from '../lib/api.js';
+import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { useLabels } from '../lib/labels.js';
 import { loadHistory, clearHistory, removeFromHistory } from '../lib/history.js';
@@ -52,10 +51,6 @@ export function Pricing() {
   const [selected, select] = useState(null);
   const [teams, setTeams] = useState(false);
   const [volume, setVolume] = useState(1);
-  const [payOn, setPayOn] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const outcome = new URLSearchParams(useRouter().search).get('pay');
-  useEffect(() => { paymentsEnabled().then(setPayOn); }, []);
   const copy = (en, ru, kk) => ({ en, ru, kk })[lang];
   const money = n => n.toLocaleString('ru-RU') + ' ₸';
   const checks = copy('checks', 'проверок', 'тексеру');
@@ -104,8 +99,6 @@ export function Pricing() {
 
   return <main className="page"><div className="wrap suite pricing">
     <header className="page-head"><h1 className="h1">{l('pricing')}</h1><p className="lead">{l('beta')}</p></header>
-    {outcome === 'ok' && <p className="note-sample" role="status">{copy('Test payment finished. No money was charged.', 'Тестовая оплата завершена. Деньги не списаны.', 'Сынақ төлемі аяқталды. Ақша алынған жоқ.')}</p>}
-    {outcome === 'fail' && <p className="note-sample" role="status">{copy('The test payment did not go through. No money was charged.', 'Тестовая оплата не прошла. Деньги не списаны.', 'Сынақ төлемі өтпеді. Ақша алынған жоқ.')}</p>}
     {profile?.role === 'founder' && <FounderBadge />}
     <div className="seg audience" role="group" aria-label={l('pricing')}>
       {[copy('Individuals', 'Для себя', 'Жеке тұлғаларға'), copy('Organizations', 'Организациям', 'Ұйымдарға')].map((title, i) =>
@@ -137,15 +130,7 @@ export function Pricing() {
         <div className="pair"><span>{copy('Proposed price after beta', 'Планируемая цена после беты', 'Бетадан кейінгі болжамды баға')}</span>
           <strong>{selected?.price} {selected?.unit}</strong></div>
         <div className="pair"><strong>{copy('Due today', 'К оплате сейчас', 'Қазір төленетін сома')}</strong><strong className="price">{money(0)}</strong></div>
-        {payOn && <>
-          <p>{copy('This is a test payment through Freedom Pay. No money is charged.', 'Это тестовая оплата через Freedom Pay. Деньги не списываются.', 'Бұл Freedom Pay арқылы сынақ төлемі. Ақша алынбайды.')}</p>
-          <button type="button" className="btn btn-marker" disabled={paying} onClick={async () => {
-            setPaying(true);
-            try { await openCheckout(selected.id, lang === 'kk' ? 'kz' : lang); }
-            catch { notify('error'); dialog.current.close(); setPaying(false); }
-          }}>{copy('Pay (test)', 'Оплатить (тест)', 'Төлеу (сынақ)')} →</button>
-        </>}
-        <p>{payOn ? copy('All features stay free during beta.', 'В бете все функции остаются бесплатными.', 'Бета кезінде барлық функция тегін.') : copy('Payments are disabled during beta. Try either service for free without starting a subscription.', 'В бете оплата отключена. Обе услуги доступны бесплатно без оформления подписки.', 'Бета кезінде төлем өшірілген. Екі қызметті де жазылымсыз тегін қолданып көріңіз.')}</p>
+        <p>{copy('Payments are disabled during beta. Try either service for free without starting a subscription.', 'В бете оплата отключена. Обе услуги доступны бесплатно без оформления подписки.', 'Бета кезінде төлем өшірілген. Екі қызметті де жазылымсыз тегін қолданып көріңіз.')}</p>
         <Link className="btn btn-marker" to="/create">{copy('Draft a lease with AI', 'Создать договор найма с ИИ', 'ЖИ арқылы жалдау шартын жасау')} →</Link>
         <Link className="btn btn-ink" to="/scan">{t('nav.cta')} →</Link>
       </div>

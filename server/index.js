@@ -13,8 +13,6 @@ import express from 'express';
 import multer from 'multer';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { LAW_REFS, lawListForPrompt } from '../shared/kzLaw.js';
-import { retrieve, searchLaw, searchReport } from '../shared/lawSearch.js';
-import { checkoutConfig, paymentResult, startPayment } from './freedomPay.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -256,11 +254,6 @@ async function callModel(systemInstruction, parts, schema) {
   throw httpError(502, 'ai_failed', msg, detail);
 }
 
-// ---------- Payments (Freedom Pay, test mode) ----------
-app.get('/api/pay', (_req, res) => res.json(checkoutConfig()));
-app.post('/api/pay', aiRateLimit, startPayment);
-app.post('/api/pay/result', express.urlencoded({ extended: false, limit: '20kb' }), upload.none(), paymentResult);
-
 // Only the short description is sent for extraction. No Q&A session is created.
 app.post('/api/account', aiRateLimit, account);
 app.post('/api/lease', countUsage, aiRateLimit, async (req, res) => {
@@ -365,7 +358,7 @@ function textBlock(tag, value) {
   return { text: `<${tag}>${escaped}</${tag}>` };
 }
 
-function systemPrompt(lang, jurisdiction, lawIds) {
+function systemPrompt(lang, jurisdiction) {
   const kz = jurisdiction === 'KZ';
   return `You are inkscope, a contract checker for young people in Kazakhstan signing their first rental, job or microloan contracts.
 ${contractPolicy}
@@ -378,7 +371,7 @@ lawStatus meanings: "violates" = the clause contradicts a mandatory rule in the 
 Be conservative: use "violates" only when the article text clearly forbids it.
 
 ALLOWED LAW REFERENCES (id | article | rule):
-${lawListForPrompt(lawIds)}` : `Jurisdiction: not Kazakhstan. Set every lawRefId to "" and lawStatus to "none". Do not cite specific laws.`}
+${lawListForPrompt()}` : `Jurisdiction: not Kazakhstan. Set every lawRefId to "" and lawStatus to "none". Do not cite specific laws.`}
 
 Tasks:
 1. summary: contractType (rent|job|loan|other), a short title, a one-sentence overview, parties, money (all amounts and fees), key dates, term and renewal. deadlineISO = YYYY-MM-DD of the most important upcoming deadline (opt-out, payment, notice) or "". deadlineLabel = what that deadline is, or "".
@@ -406,10 +399,10 @@ function resolveMime(file) {
 
 const ALLOWED_MIME = /^(application\/pdf|text\/plain|image\/(jpeg|png|webp|heic|heif))$/;
 
-function sanitizeAnalysis(raw, jurisdiction, lawIds = LAW_IDS) {
+function sanitizeAnalysis(raw, jurisdiction) {
   const kz = jurisdiction === 'KZ';
   const str = v => (typeof v === 'string' ? v.trim() : '');
-  const ref = id => (kz && lawIds.includes(str(id)) ? str(id) : '');
+  const ref = id => (kz && LAW_IDS.includes(str(id)) ? str(id) : '');
   const risk = v => (['high', 'medium', 'low'].includes(v) ? v : 'medium');
   const s = raw.summary && typeof raw.summary === 'object' ? raw.summary : {};
   const order = { high: 0, medium: 1, low: 2 };
@@ -471,31 +464,16 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
       throw httpError(400, 'no_input');
     }
 
-    const source = files.length ? '' : text;
-    // RAG: search the law base for every clause and give the model only the articles found.
-    // Photos have no text to search with, so the model then sees the whole base.
-    const law = source && jurisdiction === 'KZ' ? retrieve(source) : null;
-    const lawIds = law?.ids.length ? law.ids : LAW_IDS;
-
-    let raw;
-    try {
-      raw = await callModel(systemPrompt(lang, jurisdiction, lawIds), parts, ANALYSIS_SCHEMA);
-    } catch (err) {
-      // The search works without the model, so a busy or missing model still gives a report.
-      const report = law && searchReport(source, lang);
-      if (!report) throw err;
-      console.warn('[inkscope] model failed, search report used:', err?.code || '');
-      report.financialTerms = contractTerms(report.summary.contractType, [], source);
-      return res.json({ ...report, jurisdiction, lang, model: '', engine: 'search' });
-    }
+    const raw = await callModel(systemPrompt(lang, jurisdiction), parts, ANALYSIS_SCHEMA);
     if (raw?.isContract !== true) throw httpError(422, 'unreadable');
-    const analysis = sanitizeAnalysis(raw, jurisdiction, lawIds);
+    const analysis = sanitizeAnalysis(raw, jurisdiction);
+    const source = files.length ? '' : text;
     if (source) analysis.flags = groundFlags(source, analysis.flags);
     analysis.financialTerms = contractTerms(analysis.summary.contractType, raw.financialTerms, source);
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    res.json({ ...analysis, jurisdiction, lang, model: usedModel.get(raw) || '', ...(law && { lawSearch: { found: lawIds.length, total: LAW_IDS.length } }) });
+    res.json({ ...analysis, jurisdiction, lang, model: usedModel.get(raw) || '' });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
@@ -509,7 +487,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
 const QA_SCHEMA = {
   type: Type.OBJECT,
   required: ['answer', 'quote'],
-  properties: { answer: { type: Type.STRING }, quote: { type: Type.STRING }, lawRefId: { type: Type.STRING } },
+  properties: { answer: { type: Type.STRING }, quote: { type: Type.STRING } },
 };
 
 app.post('/api/ask', countUsage, aiRateLimit, upload.array('files', 8), async (req, res) => {
@@ -525,17 +503,9 @@ app.post('/api/ask', countUsage, aiRateLimit, upload.array('files', 8), async (r
     }
     parts.push(textBlock('question', question));
 
-    // RAG: the articles closest to the question, limited to the kind of contract when it is known.
-    const type = contractText ? retrieve(contractText).type : 'other';
-    const lawIds = searchLaw(question, { topic: type === 'other' ? undefined : type, limit: 4 }).map(hit => hit.id);
-    const lawNote = lawIds.length ? `
-Kazakhstan law articles found for this question (id | article | rule):
-${lawListForPrompt(lawIds)}
-If one of them answers the question, mention its rule in the answer and set lawRefId to its id. Otherwise set lawRefId to "". Never cite any other article.` : '';
     const sys = `${contractPolicy}
-Answer only the contract question inside <question>, in ${LANGS[lang]}. Use only what the contract says${lawIds.length ? ' and the articles listed below' : ''}, in 2-4 plain sentences. If the contract does not say, answer that clearly. Put the most relevant verbatim quote in "quote", or "" if none. Information, not legal advice.${lawNote}`;
+Answer only the contract question inside <question>, in ${LANGS[lang]}. Use only what the contract says, in 2-4 plain sentences. If the contract does not say, answer that clearly. Put the most relevant verbatim quote in "quote", or "" if none. Information, not legal advice.`;
     const answer = await callModel(sys, parts, QA_SCHEMA);
-    if ('lawRefId' in answer && !lawIds.includes(answer.lawRefId)) delete answer.lawRefId;
     await req.record?.();
     res.json(answer);
   } catch (err) {

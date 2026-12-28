@@ -41,9 +41,8 @@ flowchart TD
 | What to inspect | Implementation and limits |
 | --- | --- |
 | Sources | The server restricts linked article IDs to a [curated set of 25 references](shared/kzLaw.js). An allowed ID can still point to an inapplicable rule. |
-| Law search (RAG) | For text, a [local BM25 search](shared/lawSearch.js) matches each clause with the 25 articles and gives the model only those that fit. The base holds short verified rules, not full law texts. If the model does not answer, the search results become the report, without claiming violations. |
 | Evidence | [Quote matching](shared/evidence.js) tolerates whitespace and typography differences. For text submissions, the API removes unmatched excerpts and marks linked claims as uncertain. Compare scan and photo excerpts with the original yourself. |
-| Calculations | For text, [fixed rules](shared/amounts.js) read the amounts and the model only fills gaps. For photos the model reads them. [Code](shared/impact.js) checks the inputs and calculates. An omitted result can mean insufficient evidence. |
+| Calculations | [Financial terms](shared/impact.js) require numeric evidence. The model identifies the terms. Code checks the inputs and calculates the amounts. An omitted result can mean insufficient evidence. |
 | Revisions | [Local edits](shared/revision.js) require a unique excerpt for automatic replacement. Readers can review the differences and download proposals. |
 | Without Gemini | The three prepared examples, [local employment rules](shared/rules.js), manual lease drafting, the calculator and version comparison remain available. New AI reports, follow-up answers and extracting lease terms from a description require Gemini. |
 
@@ -60,7 +59,7 @@ Use fictional documents for demonstrations. Avoid personal, confidential or rest
 
 The [automated tests](test/) check software behavior, including all nine localized examples and mocked API responses. Independent legal accuracy and user outcomes remain unmeasured.
 
-The [study protocol](evaluation/README.md) proposes an independent review of 30 contracts and a separate exercise with 20 students. It includes scoring scripts and a plan to check legal sources. The [pricing hypotheses](PRICING.md) cover occasional users, rental professionals and university workshops. No payment is required in the beta. A [Freedom Pay checkout](server/freedomPay.js) in test mode appears when merchant keys are set on the server.
+The [study protocol](evaluation/README.md) proposes an independent review of 30 contracts and a separate exercise with 20 students. It includes scoring scripts and a plan to check legal sources. The [pricing hypotheses](PRICING.md) cover occasional users, rental professionals and university workshops. No payment is required in the beta.
 
 ## Run locally
 
