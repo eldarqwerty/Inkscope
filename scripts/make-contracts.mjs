@@ -2,10 +2,11 @@
 // and what the amounts are. For testing only. Wording comes from templates, so results on
 // these files do not show how the app works on real contracts.
 //
-// node scripts/make-contracts.mjs [per category = 1000] [folder = evaluation/contracts] [seed = 2027]
+// node scripts/make-contracts.mjs [per category = 1000] [folder = evaluation/contracts] [seed = 2027] [set = general | youth]
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { youthCategories } from './youth-contracts.mjs';
 
 // A seeded generator: the same seed always gives the same files.
 function random(seed) {
@@ -305,6 +306,8 @@ const CATEGORIES = {
   },
 };
 export const categories = Object.keys(CATEGORIES);
+Object.assign(CATEGORIES, youthCategories({ slot, bad, penaltyOk, accDays, accMonths, genDays, person, company }));
+export const youth = Object.keys(CATEGORIES).slice(categories.length);
 
 function makeContract(category, r) {
   const c = CATEGORIES[category];
@@ -322,7 +325,7 @@ function makeContract(category, r) {
     work: r.pick(['косметический ремонт квартиры', 'укладка плитки', 'замена электропроводки', 'монтаж окон', 'ремонт кровли']),
   };
   const city = r.pick(CITIES);
-  v.address = `г. ${city}, ${r.pick(STREETS)}, д. ${r.int(1, 150)}` + (['rent', 'sale_home', 'works'].includes(category) ? `, кв. ${r.int(1, 200)}` : '');
+  v.address = `г. ${city}, ${r.pick(STREETS)}, д. ${r.int(1, 150)}` + (['rent', 'sale_home', 'works', 'room'].includes(category) ? `, кв. ${r.int(1, 200)}` : '');
   const signed = new Date(Date.UTC(2026, r.int(0, 11), r.int(1, 28)));
   const start = new Date(+signed + r.int(1, 14) * 864e5);
   const last = new Date(+start); last.setUTCMonth(last.getUTCMonth() + (v.months || r.int(1, 6))); last.setUTCDate(last.getUTCDate() - 1);
@@ -366,26 +369,27 @@ function makeContract(category, r) {
   return { text, amounts, risks };
 }
 
-export function makeContracts(perCategory, seed = 2027) {
+export function makeContracts(perCategory, seed = 2027, names = categories) {
   const seen = new Set(), rows = [];
-  categories.forEach((category, index) => {
-    const r = random(seed * 100 + index);
+  for (const category of names) {
+    const r = random(seed * 100 + Object.keys(CATEGORIES).indexOf(category));
     for (let i = 1; i <= perCategory;) {
       const contract = makeContract(category, r);
       if (seen.has(contract.text)) continue;
       seen.add(contract.text);
       rows.push({ id: `${category}-${String(i++).padStart(4, '0')}`, category, language: 'ru', synthetic: true, lawyerReviewed: false, ...contract });
     }
-  });
+  }
   return rows;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const [count = '1000', folder = 'evaluation/contracts', seed = '2027'] = process.argv.slice(2);
-  if (![count, seed].every(n => /^[1-9]\d*$/.test(n))) throw new Error('Usage: node scripts/make-contracts.mjs [per category] [folder] [seed]');
-  const rows = makeContracts(Number(count), Number(seed));
+  const [count = '1000', folder = 'evaluation/contracts', seed = '2027', set = 'general'] = process.argv.slice(2);
+  if (![count, seed].every(n => /^[1-9]\d*$/.test(n)) || !['general', 'youth'].includes(set)) throw new Error('Usage: node scripts/make-contracts.mjs [per category] [folder] [seed] [general|youth]');
+  const names = set === 'youth' ? youth : categories;
+  const rows = makeContracts(Number(count), Number(seed), names);
   const index = ['id;category;risks;risk_types'];
-  for (const category of categories) {
+  for (const category of names) {
     const part = rows.filter(row => row.category === category);
     mkdirSync(join(folder, 'txt', category), { recursive: true });
     writeFileSync(join(folder, category + '.jsonl'), part.map(row => JSON.stringify(row)).join('\n') + '\n');

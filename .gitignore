@@ -4,4 +4,4 @@ dist-static/
 .env
 .env.*
 !.env.example
-evaluation/contracts/
+evaluation/contracts*/
