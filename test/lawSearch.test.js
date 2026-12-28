@@ -24,12 +24,20 @@ test('law search finds the cited article for the prepared reports in three langu
 test('law search handles wording that is not in the samples', () => {
   for (const [topic, text, id] of [
     ['rent', 'Собственник может поднять цену аренды когда захочет', 'CCS-546'],
+    ['rent', 'Владелец имеет право поднимать плату каждый месяц', 'CCS-546'],
+    ['rent', 'Хозяин квартиры может повышать стоимость проживания без согласия жильца', 'CCS-546'],
+    ['rent', 'Наймодатель может повышать плату за квартиру по своему усмотрению без согласия Нанимателя', 'CCS-546'],
     ['rent', 'Tenant forfeits the security deposit upon moving out', 'CCS-561'],
     ['job', 'Сотрудник не может переходить к конкурентам три года', 'LC-29'],
     ['job', 'Жұмыскерге жылына 14 күн демалыс беріледі', 'LC-88'],
     ['loan', 'Если вернуть деньги раньше срока, берётся плата 10%', 'MF-9'],
   ]) assert.ok(searchLaw(text, { topic }).some(hit => hit.id === id), text);
   assert.deepEqual(searchLaw('xyzzy'), []);
+});
+
+test('pay for freelance work is not taken for a microloan', () => {
+  assert.equal(contractType('Исполнитель делает дизайн. Вознаграждение составляет 50 000 тенге. Вознаграждение выплачивается после сдачи.'), 'other');
+  assert.equal(contractType('МФО выдаёт Заёмщику микрокредит. Вознаграждение 0,1% в день.'), 'loan');
 });
 
 test('a report without AI quotes the contract exactly and never claims a violation', () => {

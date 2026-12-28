@@ -18,7 +18,7 @@ const KEYWORDS = {
   'CCG-297': 'пеня неустойка штраф просрочка опоздание оплаты penalty late payment fee per day delay өсімпұл айыппұл кешіктіру төлемді',
   'CCG-401': 'в одностороннем порядке расторгнуть изменить договор отказаться unilateral unilaterally terminate change agreement біржақты бұзу өзгерту',
   'CCS-545': 'неопределённый срок бессрочный indefinite term open-ended мерзімсіз белгісіз мерзім',
-  'CCS-546': 'повысить увеличить изменить размер платы аренды индексация raise increase change the rent any time ақы мөлшерін өзгерту көтеру қымбаттату',
+  'CCS-546': 'повысить повышать поднять поднимать увеличить изменить размер платы аренды индексация raise increase change the rent any time ақы мөлшерін өзгерту көтеру қымбаттату',
   'CCS-552': 'капитальный ремонт сантехника трубы бытовая техника замена авария major repairs plumbing appliances replacement күрделі жөндеу сантехника техника ауыстыру',
   'CCS-553': 'текущий ремонт содержание чистота порядок current maintenance keep clean ағымдағы жөндеу күтіп ұстау',
   'CCS-556': 'выселение освободить квартиру расторгнуть за дней наймодатель арендодатель вправе расторгнуть evict landlord may terminate vacate days notice жалға беруші бұзуға құқылы шығару босату',
@@ -32,14 +32,16 @@ const KEYWORDS = {
   'MF-9': 'досрочное погашение досрочно вернуть early repayment prepay repay early мерзімінен бұрын өтеу',
 };
 
-const STOP = new Set(('и в во на по с со за от до для при или а но не что как это его ее их быть если только также один два при том '
+const STOP = new Set(('и в во на по с со за от до для при или а но не что как это его ее их быть если только также один два при том без может могут можно свой свою своей своего своему своим '
   + 'the and for of to in on by or an is are be with if as at from this that not it '
   + 'және мен бен пен үшін немесе бойынша болып егер осы').split(' '));
 
 // Endings differ a lot in Russian and Kazakh, so words are compared by their first letters.
+// Short Russian words also lose the last one: "плата", "плату" and "платы" are the same word.
 export function tokens(text) {
   return (text.toLowerCase().replaceAll('ё', 'е').match(/\p{L}{3,}/gu) || [])
-    .filter(word => !STOP.has(word)).map(word => word.slice(0, 5));
+    .filter(word => !STOP.has(word))
+    .map(word => word.slice(0, /^[а-я]{4,5}$/.test(word) ? word.length - 1 : 5));
 }
 
 const docs = Object.entries(LAW_REFS).map(([id, ref]) => {
@@ -66,10 +68,11 @@ export function searchLaw(query, { topic, limit = 3 } = {}) {
   }).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score).slice(0, limit);
 }
 
+// "Вознаграждение" is not a sign of a loan: service contracts use the same word for pay.
 const TYPES = {
   rent: /наймодател|арендодател|нанимател|арендатор|(?:договор|плата за) (?:на[её]м|аренд)|landlord|tenant|(?<!\p{L})lease|жалға (?:беруші|алушы)|жалдау/giu,
   job: /работодател|работник|трудов\S* договор|должностн|employer|employee|employment|жұмыс беруші|қызметкер|еңбек шарт/giu,
-  loan: /микрокредит|за[её]мщик|(?<!\p{L})мфо(?!\p{L})|микроза[её]м|вознаграждени|microloan|borrower|lender|қарыз алушы|(?<!\p{L})мқұ/giu,
+  loan: /микрокредит|за[её]мщик|(?<!\p{L})мфо(?!\p{L})|микроза[её]м|microloan|borrower|lender|қарыз алушы|(?<!\p{L})мқұ/giu,
 };
 export function contractType(text) {
   const [first, second] = Object.entries(TYPES)
