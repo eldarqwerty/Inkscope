@@ -249,18 +249,23 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
   if (!queue.length) await addDiscovered();
 
   const tried = new Set();
-  const retried = new Set();
+  // "High demand" passes in seconds, so a busy model gets a few more turns, each after a longer
+  // pause. A used up quota (429) does not come back that soon.
+  const PAUSES_MS = [900, 2500, 4000];
+  const turns = new Map(), notBefore = new Map();
   // A model that has just been overloaded or silent goes to the end of the line for a while.
   const rest = model => tiredUntil.set(model, Date.now() + 90000);
   const rested = model => (tiredUntil.get(model) || 0) <= Date.now();
   const next = async () => {
     if (deadline - Date.now() < 6000) return undefined;
     if (!discoveryDone && !queue.some(m => !tried.has(m))) await addDiscovered();
-    const ready = queue.filter(m => !tried.has(m) || retried.has(m));
+    const ready = queue.filter(m => !tried.has(m) || turns.has(m));
     const model = ready.find(rested) || ready[0];
     if (!model) return undefined;
     queue.splice(queue.indexOf(model), 1);
     tried.add(model);
+    const pause = (notBefore.get(model) || 0) - Date.now();
+    if (pause > 0) await new Promise(r => setTimeout(r, pause));
     return model;
   };
   const { model: winner, out, err: lastErr } = await firstAnswer({
@@ -278,9 +283,13 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
       if (isMissingModel(err)) { badModels.add(model); if (model === lastGoodModel) lastGoodModel = ''; }
       if (isOverloaded(err) || err.name === 'AbortError') rest(model);
       if (!discoveryDone) await addDiscovered();
-      // "High demand" spikes pass in seconds: give the busy model one more turn at the end.
-      if (isOverloaded(err) && !retried.has(model)) { retried.add(model); queue.push(model); } else retried.delete(model);
-      await new Promise(r => setTimeout(r, isOverloaded(err) ? 900 : 300));
+      const turn = turns.get(model) || 0;
+      if (isOverloaded(err) && err?.status !== 429 && turn < PAUSES_MS.length) {
+        turns.set(model, turn + 1);
+        notBefore.set(model, Date.now() + PAUSES_MS[turn]);
+        queue.push(model);
+      }
+      await new Promise(r => setTimeout(r, 200));
       return false;
     },
   });
