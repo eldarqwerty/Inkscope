@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { reducedMotion } from '../lib/motion.js';
 import { diffText } from '../lib/text.js';
 import { Link } from '../lib/router.jsx';
 import { useLabels } from '../lib/labels.js';
@@ -6,7 +7,26 @@ import { useI18n } from '../i18n.jsx';
 import { englishDrafts, templates } from '../lib/templates.js';
 import { DocumentEditor } from '../components/DocumentEditor.jsx';
 import LawChip from '../components/LawChip.jsx';
+import { leaseBlocks } from '../../shared/lease.js';
 import { checkTerms, costTotal, changedAmounts } from '../../shared/rules.js';
+
+const ARTICLES = { work:'28, 33, 68, 88, 113', services:'683, 685, 686', freelance:'616, 620, 623', sale:'406, 407', receipt:'715, 716, 722' };
+
+export function Arrow() {
+  return <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
+}
+
+/** The document with its gaps. What has been typed is marked, what is missing stays an empty line. */
+function Sheet({ source, fields = {}, active, lang }) {
+  const [title, ...rest] = source.split('\n');
+  const parts = rest.join('\n').trim().split(/\[([^\]]+)\]/);
+  return <div className="sheet" lang={lang}>
+    <b className="sheet-title">{title.replace(/\s*[№]?\s*(No\.)?\s*\[[^\]]+\]/, '')}</b>
+    <div>{parts.map((part, i) => i % 2 === 0 ? part
+      : fields[part]?.trim() ? <mark key={i} className={active === part ? 'is-now' : undefined}>{fields[part]}</mark>
+        : <span key={i} className={`gap${active === part ? ' is-now' : ''}`}>{part}</span>)}</div>
+  </div>;
+}
 
 export function Templates() {
   const l = useLabels();
@@ -14,28 +34,60 @@ export function Templates() {
   const [type, choose] = useState('');
   const [fields, fill] = useState({});
   const [draft, edit] = useState(null);
+  const [active, setActive] = useState('');
+  const [seen, look] = useState('rent');
   const label = k => templates[k][{ru:0,en:1,kk:2}[lang]];
-  const articles = { work:'28, 33, 68, 88, 113', services:'683, 685, 686', freelance:'616, 620, 623', sale:'406, 407', receipt:'715, 716, 722' };
-  const source = (lang === 'en' ? englishDrafts[type] : templates[type]?.[3]) || '';
+  const sourceOf = k => (lang === 'en' ? englishDrafts[k] : templates[k]?.[3]) || '';
+  const source = sourceOf(type);
   const keys = [...source.matchAll(/\[([^\]]+)\]/g)].map(m => m[1]);
   const text = source.replace(/\[([^\]]+)\]/g, (m,k) => fields[k]?.trim() || m);
-  return <main className="page creator"><div className="wrap suite">
-    <header className="page-head"><p className="kicker">{l('local')}</p><h1 className="h1">{type ? label(type) : l('templates')}</h1><p className="lead">{l('draft')}</p></header>
-    {draft ? <DocumentEditor initial={draft} onBack={() => edit(null)} /> : !type ?
-      <div className="plans">
-        <Link className="card panel tile active-plan" to="/create">01<h2 className="h3">{l('', 'Наём квартиры','Apartment lease','Пәтер жалдау')} ↗</h2></Link>
-        {Object.keys(templates).map((k,i) => <button className="card panel tile" key={k} onClick={() => {choose(k);fill({});window.scrollTo(0,0);}}>0{i+2}<span className="h3">{label(k)} ↗</span></button>)}
-      </div> :
-      <>
-        <button className="textbtn" onClick={() => choose('')}>← {l('templates')}</button>
-        <p className="small muted">{l('', 'Для самостоятельной сверки в «Әділет»', 'Suggested reading on Adilet', '«Әділет» сайтында тексеру үшін')} · <a target="_blank" rel="noreferrer" href={`https://adilet.zan.kz/${lang === 'kk' ? 'kaz' : 'rus'}/docs/${type === 'work' ? 'K1500000414' : 'K990000409_'}`}>{type === 'work' ? l('', 'ТК РК','Labour Code','ҚР ЕК') : l('','ГК РК','Civil Code','ҚР АК')} · {articles[type]} ↗</a></p>
-        <div className="duo">
-          <section className="panel card">{keys.map(k => <label key={k}>{k}<input value={fields[k] || ''} onChange={e => fill({...fields,[k]:e.target.value})} /></label>)}
-            <button className="btn btn-ink" onClick={() => { edit(text);window.scrollTo(0,0); }}>{t('nav.create')} →</button>
-          </section>
-          <aside className="card panel paper-text" lang={lang}>{text}</aside>
-        </div>
-      </>}
+  const about = {
+    rent: l('', 'Снять или сдать квартиру. Можно заполнить с ИИ', 'Rent or let an apartment. AI can fill it in', 'Пәтер жалға алу немесе беру. ЖИ толтыра алады'),
+    work: l('', 'Выйти на работу официально', 'Start a job officially', 'Жұмысқа ресми шығу'),
+    services: l('', 'Ремонт, репетитор, съёмка', 'Repairs, tutoring, photography', 'Жөндеу, репетитор, түсірілім'),
+    sale: l('', 'Телефон, ноутбук, мебель с рук', 'A used phone, laptop or furniture', 'Қолдан телефон, ноутбук, жиһаз'),
+    freelance: l('', 'Сайт, дизайн или видео на заказ', 'A website, design or video to order', 'Тапсырыспен сайт, дизайн немесе видео'),
+    receipt: l('', 'Дать или взять деньги в долг', 'Lend or borrow money', 'Қарызға ақша беру немесе алу'),
+  };
+  const lease = leaseBlocks({}, lang).map(block => block.text).filter(Boolean).join('\n\n').replace(/_{5,}/g, '__________');
+  const rows = [['rent', l('', 'Наём квартиры','Apartment lease','Пәтер жалдау')], ...Object.keys(templates).map(k => [k, label(k)])];
+  const inside = (k, title) => <>
+    <span className="shelf-name">{title}<small>{about[k]}</small></span><Arrow />
+  </>;
+  const watch = k => ({ onPointerEnter: () => look(k), onFocus: () => look(k), className: `shelf-row${seen === k ? ' is-seen' : ''}` });
+
+  if (draft) return <main className="page creator"><div className="wrap suite"><DocumentEditor initial={draft} onBack={() => edit(null)} /></div></main>;
+  if (!type) return <main className="page"><div className="wrap suite">
+    <header className="page-head"><h1 className="h1">{l('templates')}</h1><p className="lead">{l('draft')}</p></header>
+    <div className="shelf">
+      <ul className="shelf-list">{rows.map(([k, title]) => <li key={k}>
+        {k === 'rent' ? <Link to="/create" {...watch(k)}>{inside(k, title)}</Link>
+          : <button type="button" {...watch(k)} onClick={() => { choose(k); fill({}); setActive(''); window.scrollTo(0,0); }}>{inside(k, title)}</button>}
+      </li>)}</ul>
+      <div className="shelf-view" aria-hidden="true"><Sheet key={seen} lang={lang === 'en' ? 'en' : 'ru'} source={seen === 'rent' ? lease : sourceOf(seen)} /></div>
+    </div>
+  </div></main>;
+
+  const filled = keys.filter(k => fields[k]?.trim()).length;
+  return <main className="page"><div className="wrap suite">
+    <header className="page-head">
+      <button type="button" className="backlink" onClick={() => choose('')}>← {l('templates')}</button>
+      <h1 className="h1">{label(type)}</h1>
+      <p className="lead">{l('draft')}</p>
+    </header>
+    <div className="workspace">
+      <form className="fields" autoComplete="off" onSubmit={e => { e.preventDefault(); edit(text); window.scrollTo(0,0); }}>
+        {keys.map(k => <label className="field" key={k}>{k}
+          <input value={fields[k] || ''} onFocus={() => setActive(k)} onBlur={() => setActive('')} onChange={e => fill({...fields,[k]:e.target.value})} />
+        </label>)}
+        <button className="btn btn-ink btn-lg">{t('nav.create')} <Arrow /></button>
+        <p className="field-note">{l('', 'Пустые поля останутся в тексте, их можно вписать позже. Для самостоятельной сверки:', 'Empty fields stay in the text and can be filled in later. Suggested reading:', 'Бос өрістер мәтінде қалады, кейін толтыруға болады. Өзіңіз тексеру үшін:')} <a target="_blank" rel="noreferrer" href={`https://adilet.zan.kz/${lang === 'kk' ? 'kaz' : 'rus'}/docs/${type === 'work' ? 'K1500000414' : 'K990000409_'}`}>{type === 'work' ? l('', 'ТК РК','Labour Code','ҚР ЕК') : l('','ГК РК','Civil Code','ҚР АК')}, {l('', 'ст.', 'art.', 'бап')} {ARTICLES[type]} ↗</a></p>
+      </form>
+      <aside className="workspace-view">
+        <p className="workspace-count">{l('', 'Заполнено', 'Filled in', 'Толтырылды')} {filled} / {keys.length}</p>
+        <Sheet source={source} fields={fields} active={active} lang={lang === 'en' ? 'en' : 'ru'} />
+      </aside>
+    </div>
   </div></main>;
 }
 
@@ -43,9 +95,9 @@ export function RuleChecks({ text, showEmpty = false }) {
   const matches = checkTerms(text);
   const l = useLabels();
   if (!matches.length && !showEmpty) return null;
-  return <section className="panel card">
-    <strong>{l('', 'Проверка по правилам РК · сверь контекст и исключения','KZ rules · verify context and exceptions','ҚР ережелері · мәнмәтін мен ерекшеліктерді тексеріңіз')}</strong>
-    <p className="small muted">{l('', 'Три локальных правила для трудовых договоров на русском и английском: рабочая неделя, отпуск и испытательный срок. Текст для этой проверки остаётся в браузере.', 'Three rules for English and Russian employment contracts check workweek, leave and probation. This check runs in your browser.', 'Үш ереже орыс және ағылшын тілдеріндегі еңбек шарттарында жұмыс аптасын, демалыс пен сынақ мерзімін тексереді. Тексеру браузерде орындалады.')}</p>
+  return <section className="rules">
+    <h2 className="h3">{l('', 'Проверка по правилам РК','Kazakhstan rules','ҚР ережелері бойынша тексеру')}</h2>
+    <p className="field-note">{l('', 'Сверь контекст и исключения.', 'Verify context and exceptions.', 'Мәнмәтін мен ерекшеліктерді тексеріңіз.')} {l('', 'Три локальных правила для трудовых договоров на русском и английском: рабочая неделя, отпуск и испытательный срок. Текст для этой проверки остаётся в браузере.', 'Three rules for English and Russian employment contracts check workweek, leave and probation. This check runs in your browser.', 'Үш ереже орыс және ағылшын тілдеріндегі еңбек шарттарында жұмыс аптасын, демалыс пен сынақ мерзімін тексереді. Тексеру браузерде орындалады.')}</p>
     {!matches.length && <p className="small">{l('', 'Совпадений с правилами нет. Нужна полная проверка договора.', 'No rule matched. The contract still needs a full review.', 'Ережелерге сәйкестік табылмады. Шартты толық тексеру қажет.')}</p>}
     {matches.map(({id,quote}) => <div key={id}><q>{quote}</q><LawChip id={id} showRule /></div>)}
   </section>;
@@ -55,25 +107,38 @@ export function Costs() {
   const l = useLabels();
   const [values, set] = useState(['','','','','']);
   const labels = [
-    l('', 'Разовые комиссии, ₸','One-time fees, ₸','Бір реттік комиссия, ₸'),
-    l('', 'Невозвратная часть депозита, ₸','Deposit withheld, ₸','Қайтарылмайтын депозит, ₸'),
-    l('', 'Сумма просрочки, ₸','Overdue balance, ₸','Мерзімі өткен сома, ₸'),
-    l('', 'Пеня за день, %','Daily penalty, %','Күндік өсімпұл, %'),
+    l('', 'Разовые комиссии','One-time fees','Бір реттік комиссия'),
+    l('', 'Невозвратная часть депозита','Deposit withheld','Қайтарылмайтын депозит'),
+    l('', 'Сумма просрочки','Overdue balance','Мерзімі өткен сома'),
+    l('', 'Пеня за день','Daily penalty','Күндік өсімпұл'),
     l('', 'Дни просрочки','Days late','Кешіккен күндер'),
   ];
   const valid = values.every((v,i) => !v || (i === 3 ? /^\d{1,3}([.,]\d{1,6})?$/.test(v) : /^\d{1,10}$/.test(v)) && Number(v.replace(',','.')) <= [1e10,1e10,1e10,100,3650][i]);
   const numbers = values.map(v => Number(v.replace(',','.')));
   const {penalty,total} = costTotal(...numbers);
   const money = n => n.toLocaleString('ru-RU')+' ₸';
-  return <section className="card panel">
-    <div className="pair"><h2 className="h3">{l('costs')}</h2>
-      <button className="textbtn" onClick={() => set(['12500','100000','300000','0.5','10'])}>{l('','Пример','Example','Мысал')}</button></div>
-    <p className="muted small">{l('', 'Введи суммы из договора. Это сценарий без учёта законных ограничений, не прогноз и не сумма долга. Пустое поле равно нулю.','Enter amounts from your document. This scenario ignores legal caps and is not a debt estimate. Blank fields equal zero.','Шарттағы сомаларды енгізіңіз. Бұл есеп заңды шектерді ескермейді және қарызды көрсетпейді. Бос өріс нөлге тең.')}</p>
-    <div className="money-grid">{labels.map((label,i) => <label key={label}>{label}<input inputMode={i===3?'decimal':'numeric'} placeholder="0" value={values[i]} onChange={e=>set(values.map((v,j)=>j===i?e.target.value:v))} /></label>)}</div>
-    {valid ? <div className="estimate" aria-live="polite"><strong className="price">{money(total)}</strong>
-      <p>{money(numbers[2])} × {numbers[3]}% × {numbers[4]} = {money(penalty)}</p>
-      <p>{money(numbers[0])} + {money(numbers[1])} + {money(penalty)}</p></div>
-      : <p role="alert">{l('','Проверь суммы, ставку (0–100%) и дни (0–3650).','Check whole amounts, rate (0–100%) and days (0–3650).','Соманы, мөлшерлемені (0–100%) және күндерді (0–3650) тексеріңіз.')}</p>}
+  const units = ['₸','₸','₸','%', l('', 'дн.', 'days', 'күн')];
+  return <section className="calc">
+    <div className="calc-head">
+      <h2 className="h2-tool">{l('costs')}</h2>
+      <button type="button" className="textbtn" onClick={() => set(['12500','100000','300000','0.5','10'])}>{l('','Показать на примере','Show an example','Мысал көрсету')}</button>
+    </div>
+    <div className="calc-body">
+      <div className="calc-rows">{labels.map((label,i) => <label key={label}><span>{label}</span>
+        <span className="calc-input"><input inputMode={i===3?'decimal':'numeric'} placeholder="0" value={values[i]} onChange={e=>set(values.map((v,j)=>j===i?e.target.value:v))} /><i>{units[i]}</i></span>
+      </label>)}</div>
+      <div className="calc-sum" aria-live="polite">
+        {valid ? <>
+          <dl>
+            <div><dt>{l('', 'Комиссии', 'Fees', 'Комиссия')}</dt><dd>{money(numbers[0])}</dd></div>
+            <div><dt>{l('', 'Депозит', 'Deposit', 'Депозит')}</dt><dd>{money(numbers[1])}</dd></div>
+            <div><dt>{l('', 'Пеня', 'Penalty', 'Өсімпұл')}{penalty > 0 && <small>{money(numbers[2])} × {numbers[3].toLocaleString('ru-RU')}% × {numbers[4]}</small>}</dt><dd>{money(penalty)}</dd></div>
+          </dl>
+          <p className="calc-total"><span>{l('', 'Всего потеряешь', 'You lose in total', 'Жалпы шығын')}</span><strong>{money(total)}</strong></p>
+        </> : <p role="alert">{l('','Проверь суммы, ставку (0–100%) и дни (0–3650).','Check whole amounts, rate (0–100%) and days (0–3650).','Соманы, мөлшерлемені (0–100%) және күндерді (0–3650) тексеріңіз.')}</p>}
+      </div>
+    </div>
+    <p className="field-note">{l('', 'Введи суммы из договора. Это сценарий без учёта законных ограничений, не прогноз и не сумма долга.','Enter amounts from your document. This scenario ignores legal caps and is not a debt estimate.','Шарттағы сомаларды енгізіңіз. Бұл есеп заңды шектерді ескермейді және қарызды көрсетпейді.')}</p>
   </section>;
 }
 
@@ -87,36 +152,63 @@ export function Amounts({ versions, names }) {
   </div>;
 }
 
+const SAMPLE = {
+  ru: ['Оклад 150 000 тенге. Рабочая неделя 40 часов. Отпуск 24 календарных дня.', 'Оклад 155 000 тенге. Рабочая неделя 45 часов. Отпуск 24 календарных дня.'],
+  en: ['The salary is 150,000 KZT. The working week is 40 hours. Annual leave is 24 calendar days.', 'The salary is 155,000 KZT. The working week is 45 hours. Annual leave is 24 calendar days.'],
+  kk: ['Жалақы 150 000 теңге. Жұмыс аптасы 40 сағат. Демалыс 24 күнтізбелік күн.', 'Жалақы 155 000 теңге. Жұмыс аптасы 45 сағат. Демалыс 24 күнтізбелік күн.'],
+};
+
 export function Compare() {
   const l = useLabels();
+  const { lang } = useI18n();
   const [v,set] = useState(['','']);
   const [diff, show] = useState(null);
+  const result = useRef(null);
   const names = [l('','Было','Before','Бұрын'),l('','Стало','After','Кейін')];
   const change = (i,value) => {set(v.map((t,k)=>k===i?value:t));show(null);};
+  const compare = texts => {
+    show(texts.some(x=>x.length>60000) ? false : diffText(...texts,{maxEditLength:1200,timeout:500}) || false);
+    requestAnimationFrame(() => result.current?.scrollIntoView({ block:'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' }));
+  };
+  const empty = v.every(x => !x);
   return <main className="page"><div className="wrap suite">
-    <header className="page-head"><p className="kicker">{l('local')}</p><h1 className="h1">{l('compare')}</h1>
-      <p className="lead">{l('', 'Вставь текст двух версий или выбери TXT. Удаления зачёркнуты, добавления подчёркнуты. Сравнивается текст, правовые последствия оценивай отдельно.','Paste two versions or choose TXT files. Deletions are crossed out and additions underlined. Review legal consequences separately.','Екі мәтін енгізіңіз немесе TXT таңдаңыз. Жойылған мәтін сызылады, қосылған мәтіннің асты сызылады. Құқықтық салдарын бөлек бағалаңыз.')}</p>
+    <header className="page-head"><h1 className="h1">{l('compare')}</h1>
+      <p className="lead">{l('', 'Прислали новую версию договора? Вставь обе и увидишь, что поменяли. Тексты остаются в браузере.','Got a new version of a contract? Paste both and see what changed. The texts stay in your browser.','Шарттың жаңа нұсқасы келді ме? Екеуін де қойып, не өзгергенін көріңіз. Мәтіндер браузерде қалады.')}</p>
     </header>
-    <div className="duo">{names.map((name,i) => <section key={name} className="panel card">
-      <label>{name}<textarea value={v[i]} rows={9} onChange={e=>change(i,e.target.value)} /></label>
-      <input type="file" aria-label={name+' TXT'} accept=".txt,text/plain" onChange={async e=>{
-        const file = e.target.files[0];
-        if (!file) return;
-        e.target.value='';
-        if(file.size>240000) return show(false);
-        const text=await file.text();
-        set(old=>old.map((t,j)=>j===i?text:t)); show(null);
-      }} />
-    </section>)}</div>
-    <div className="actions"><button className="btn btn-ink" disabled={v.some(x=>!x.trim())} onClick={()=>show(v.some(x=>x.length>60000) ? false : diffText(...v,{maxEditLength:1200,timeout:500}) || false)}>{l('compare')}</button>
-      <button className="textbtn" onClick={()=>{set(['','']);show(null);}}>{l('','Очистить','Clear','Тазалау')}</button></div>
-    {diff===false && <p role="alert">{l('', 'Слишком много различий или больше 60 000 символов. Сравни по разделам.','Too many edits or over 60,000 characters. Compare smaller sections.','Өзгерістер тым көп немесе 60 000 таңбадан асты. Бөліктермен салыстырыңыз.')}</p>}
-    {diff && <section className="panel card">
-      <Amounts versions={v} names={names} />
-      {v[0]===v[1] ? <strong>{l('','Тексты совпадают','Texts match','Мәтіндер бірдей')}</strong> :
-      <div className="paper-text">{diff.map((part,i)=>part.added?<ins key={i}>{part.value}</ins>:part.removed?<del key={i}>{part.value}</del>:part.value)}</div>}
-      <RuleChecks text={v[1]} />
-    </section>}
+    <section>
+      <div className="versus">{names.map((name,i) => <div key={i}>
+        <div className="versus-head"><label htmlFor={`version-${i}`}>{name}</label>
+          <label className="filelink"><input type="file" className="sr" accept=".txt,text/plain" onChange={async e=>{
+            const file = e.target.files[0];
+            if (!file) return;
+            e.target.value='';
+            if(file.size>240000) return show(false);
+            const text=await file.text();
+            set(old=>old.map((t,j)=>j===i?text:t)); show(null);
+          }} />{l('', 'Открыть TXT', 'Open TXT', 'TXT ашу')}<span className="sr"> {name}</span></label>
+        </div>
+        <textarea id={`version-${i}`} value={v[i]} rows={11} onChange={e=>change(i,e.target.value)}
+          placeholder={i ? l('', 'Вставь сюда новую версию', 'Paste the new version here', 'Жаңа нұсқаны осында қойыңыз') : l('', 'Вставь сюда старую версию', 'Paste the old version here', 'Ескі нұсқаны осында қойыңыз')} />
+      </div>)}</div>
+      <div className="actions versus-go">
+        <button className="btn btn-ink btn-lg" onClick={() => {
+          const gap = v.findIndex(x => !x.trim());
+          if (gap < 0) compare(v); else document.getElementById(`version-${gap}`).focus();
+        }}>{l('','Сравнить','Compare','Салыстыру')}</button>
+        {empty ? <button type="button" className="textbtn" onClick={() => { set(SAMPLE[lang]); compare(SAMPLE[lang]); }}>{l('','Показать на примере','Show an example','Мысал көрсету')}</button>
+          : <button type="button" className="textbtn" onClick={()=>{set(['','']);show(null);}}>{l('','Очистить','Clear','Тазалау')}</button>}
+      </div>
+    </section>
+    <div ref={result} className="versus-result">
+      {diff===false && <p role="alert" className="field-error">{l('', 'Слишком много различий или больше 60 000 символов. Сравни по разделам.','Too many edits or over 60,000 characters. Compare smaller sections.','Өзгерістер тым көп немесе 60 000 таңбадан асты. Бөліктермен салыстырыңыз.')}</p>}
+      {diff && (v[0]===v[1] ? <p className="versus-same">{l('','Тексты совпадают','Texts match','Мәтіндер бірдей')}</p> : <>
+        <div className="calc-head"><h2 className="h2-tool">{l('', 'Что поменяли', 'What changed', 'Не өзгерді')}</h2>
+          <p className="legend"><del>{l('', 'убрали', 'removed', 'алынды')}</del> <ins>{l('', 'добавили', 'added', 'қосылды')}</ins></p></div>
+        <div className="sheet diff">{diff.map((part,i)=>part.added?<ins key={i}>{part.value}</ins>:part.removed?<del key={i}>{part.value}</del>:part.value)}</div>
+        <Amounts versions={v} names={names} />
+      </>)}
+      {diff && <RuleChecks text={v[1]} />}
+    </div>
     <Costs />
   </div></main>;
 }

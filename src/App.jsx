@@ -1,5 +1,6 @@
 import { countPage } from './lib/metrics.js';
 import Account, { Pricing } from './pages/Account.jsx';
+import Login from './pages/Login.jsx';
 import { Compare, Templates } from './pages/Tools.jsx';
 import Terms from './pages/Terms.jsx';
 import './styles/suite.css';
@@ -19,7 +20,7 @@ const HOLIDAY = isHolidaySeason();
 if (HOLIDAY) document.documentElement.classList.add('holiday');
 import { scrollTop, ScrollTrigger } from './lib/motion.js';
 
-const EXTRAS = { '/pricing':Pricing, '/account':Account, '/compare':Compare, '/templates':Templates, '/terms':Terms };
+const EXTRAS = { '/pricing':Pricing, '/account':Account, '/login':Login, '/compare':Compare, '/templates':Templates, '/terms':Terms };
 const TITLES = {
   ...Object.fromEntries(Object.keys(EXTRAS).map(path => [path, path.slice(1) + ' — inkscope'])),
   '/': 'inkscope — know what you\'re signing',

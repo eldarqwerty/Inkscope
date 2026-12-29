@@ -1,7 +1,7 @@
 import { impactKeys } from '../shared/impact.js';
 import { contractTerms } from '../shared/amounts.js';
 import { reportFailure } from './metrics.js';
-import { account, countUsage, reserveCall } from './accounts.js';
+import { account, countUsage, reserveCall, signup } from './accounts.js';
 import { redact } from '../shared/privacy.js';
 import { leaseKeys, leaseTerms } from '../shared/lease.js';
 import 'dotenv/config';
@@ -131,6 +131,7 @@ async function callOnline(systemInstruction, parts, schema, budget) {
 
 // Only the short description is sent for extraction. No Q&A session is created.
 app.post('/api/account', aiRateLimit, account);
+app.post('/api/signup', aiRateLimit, signup);
 app.post('/api/lease', countUsage, aiRateLimit, async (req, res) => {
   const input = req.body?.description;
   if (typeof input !== 'string' || !input.trim() || input.length > 1500) {

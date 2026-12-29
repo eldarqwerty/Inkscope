@@ -71,6 +71,7 @@ export default function Create() {
   const [active, setActive] = useState('');
   const [draft, edit] = useState(null);
   const controller = useRef(null);
+  const request = useRef(null);
   useEffect(() => () => controller.current?.abort(), []);
   const busy = status === 'busy';
   const invalid = terms.end && terms.start && terms.end <= terms.start;
@@ -102,35 +103,35 @@ export default function Create() {
   return <main className="page creator">
     <div className="wrap">
       <header className="page-head">
-        <p className="kicker">Inkscope · {l('free')}</p>
+        <Link className="backlink" to="/templates">← {l('templates')}</Link>
         <h1 className="h1">{c.title}</h1>
         <p className="lead">{c.intro}</p>
-        <Link className="textlink" to="/templates">{l('templates')} ↗</Link>
       </header>
       {draft === null ? <form className="lease-grid" onSubmit={generate} autoComplete="off">
-        <fieldset disabled={busy} className="lease-form card">
-          <div className="lease-row"><h2 className="h3">{STATIC ? c.terms : c.request}</h2>
-            <button className="textbtn" type="button" onClick={() => { setActive(''); change(demo); describe(c.hint); setStatus('review'); }}>{c.example} ↗</button>
-          </div>
-          {!STATIC && <>
-            <textarea aria-label={c.request} placeholder={c.hint} rows={4} maxLength={1500} value={description} onChange={e => {describe(e.target.value); setStatus('');}} />
-            <p className="small muted">{c.privacy}</p>
-            <button className="btn btn-ink" type="button" disabled={!description.trim()} onClick={parse}>{busy ? '…' : c.extract}</button>
-            <h2 className="h3">{c.terms}</h2>
-          </>}
-          {status && !busy && <p role="status" className="small">{c[status]}</p>}
+        <fieldset disabled={busy} className="lease-form">
+          <section className="lease-ask">
+            <div className="lease-row"><h2 className="h3">{STATIC ? c.terms : c.request}</h2>
+              <button className="textbtn" type="button" onClick={() => { setActive(''); change(demo); describe(c.hint); setStatus('review'); }}>{c.example}</button>
+            </div>
+            {!STATIC && <>
+              <textarea ref={request} aria-label={c.request} placeholder={c.hint} rows={3} maxLength={1500} value={description} onChange={e => {describe(e.target.value); setStatus('');}} />
+              <button className="btn btn-ink" type="button" onClick={() => description.trim() ? parse() : request.current.focus()}>{busy ? '…' : c.extract}</button>
+              <p className="field-note">{c.privacy}</p>
+            </>}
+            {status && !busy && <p role="status" className="small">{c[status]}</p>}
+          </section>
+          {!STATIC && <h2 className="h3">{c.terms}</h2>}
           <div className="lease-fields">
             {['rent','deposit','start','end','day'].map(k => <label key={k}>{c[k]}
               {['start','end'].includes(k) ? <input required type="date" {...bind(k)} /> :
                 <input required inputMode="numeric" pattern={k === 'day' ? '([1-9]|1[0-9]|2[0-8])' : k === 'rent' ? '[1-9][0-9]{0,9}' : '(0|[1-9][0-9]{0,9})'} {...bind(k)} />}
             </label>)}
-            {['utilities','pets'].map(k => <label key={k}>{c[k]}
-              <select required={k === 'utilities'} {...bind(k)}>
-                <option value="">{k === 'pets' ? c.skip : '—'}</option>
-                {(k === 'pets' ? ['yes','no'] : ['included','separate']).map(v => <option key={v} value={v}>{c[v]}</option>)}
-              </select>
-            </label>)}
           </div>
+          {[['utilities',['included','separate']],['pets',['yes','no','']]].map(([k, options]) => <fieldset key={k} className="choice">
+            <legend>{c[k]}</legend>
+            <div>{options.map(v => <label key={v}><input type="radio" name={k} value={v} required={k === 'utilities'} checked={k === 'pets' ? (terms[k] || '') === v : terms[k] === v}
+              onFocus={() => setActive(k)} onChange={() => change({ ...terms, [k]: v })} /><span>{v ? c[v] : c.skip}</span></label>)}</div>
+          </fieldset>)}
           {invalid && <p className="error" role="alert">{c.invalid}</p>}
           <h2 className="h3">{c.details}</h2>
           <p className="small muted">{c.local}</p>
@@ -142,7 +143,7 @@ export default function Create() {
             {leaseLaws.map(id => <LawChip key={id} id={id} showRule />)}
           </details>
           <p className="small muted">{c.notice}</p>
-          <button type="submit" className="btn btn-ink btn-lg">{c.build} →</button>
+          <button type="submit" className="btn btn-ink btn-lg">{c.build}</button>
         </fieldset>
         <LeasePreview values={{ ...terms, ...personal }} active={active} labels={c} />
       </form> : <DocumentEditor initial={draft} copy={c} onBack={() => edit(null)} />}

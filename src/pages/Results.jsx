@@ -10,7 +10,7 @@ import { flushSync } from 'react-dom';
 import { useI18n } from '../i18n.jsx';
 import LawChip from '../components/LawChip.jsx';
 import { askContract, STATIC } from '../lib/api.js';
-import { whole } from '../lib/text.js';
+import { tidy, whole } from '../lib/text.js';
 import { downloadIcs } from '../lib/ics.js';
 import { downloadRiskCard } from '../lib/riskCard.js';
 import { gsap, reducedMotion, scrollToTarget } from '../lib/motion.js';
@@ -110,26 +110,36 @@ function Flag({ f, i, open, onToggle, selected, matched, found, onJump, copied, 
         </button>
       </h3>
       <div className="flag-body" id={`flag-body-${i}`} hidden={!open}>
-        <p>{whole(f.explanation)}</p>
-        {matched === false && <p className="unmatched">{t('res.unmatched')}</p>}
-        {f.quote && matched !== false && (
-          <figure className="quote">
-            <blockquote><mark className="marked">{f.quote}</mark></blockquote>
-            {found
-              ? <button type="button" className="linkbtn quote-jump" onClick={() => onJump(i)}>{t('res.show')}</button>
-              : !matched && <figcaption>{t('res.fileQuote')}</figcaption>}
-          </figure>
-        )}
-        {f.lawRefId && <LawChip id={f.lawRefId} law={f.law} status={broken ? undefined : f.lawStatus} showRule />}
-        {f.whatToSay && (
-          <div className="say">
-            <h4>{t('res.say')}</h4>
-            <p>{whole(f.whatToSay)}</p>
-            <button type="button" className="linkbtn" onClick={() => copy(`say-${i}`, f.whatToSay)}>
-              {copied === `say-${i}` ? t('res.copied') : l('', 'Скопировать сообщение', 'Copy the message', 'Хабарламаны көшіру')}
-            </button>
-          </div>
-        )}
+        <p className="flag-why">{whole(f.explanation)}</p>
+        <dl className="proof">
+          {(matched === false || f.quote) && <div>
+            <dt>{l('', 'В договоре', 'In the contract', 'Шартта')}</dt>
+            <dd>
+              {matched === false ? <p className="unmatched">{t('res.unmatched')}</p> : <>
+                <blockquote><mark className="marked">{f.quote}</mark></blockquote>
+                {found
+                  ? <button type="button" className="linkbtn quote-jump" onClick={() => onJump(i)}>{t('res.show')}</button>
+                  : !matched && <p className="muted">{t('res.fileQuote')}</p>}
+              </>}
+            </dd>
+          </div>}
+          {f.lawRefId && <div>
+            <dt>{l('', 'По закону', 'By law', 'Заң бойынша')}</dt>
+            <dd><LawChip id={f.lawRefId} law={f.law} status={broken ? undefined : f.lawStatus} showRule /></dd>
+          </div>}
+          {f.whatToSay && <div className="say">
+            <dt>{t('res.say')}</dt>
+            <dd>
+              <p>{tidy(f.whatToSay)}</p>
+              <button type="button" className="copybtn" onClick={() => copy(`say-${i}`, f.whatToSay)}>
+                <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+                  {copied === `say-${i}` ? <path d="m3.5 9.5 3.6 3.6 7.4-8" /> : <><rect x="6" y="6" width="9" height="9" rx="2" /><path d="M12 3.6A1.6 1.6 0 0 0 10.4 3H4.6A1.6 1.6 0 0 0 3 4.6v5.8c0 .7.3 1.2.8 1.5" /></>}
+                </svg>
+                {copied === `say-${i}` ? t('res.copied') : l('', 'Скопировать', 'Copy', 'Көшіру')}
+              </button>
+            </dd>
+          </div>}
+        </dl>
       </div>
     </article>
   );
@@ -179,30 +189,42 @@ function Ask({ a }) {
       setBusy(false);
     }
   };
+  const last = useRef(null);
+  const input = useRef(null);
+  useLayoutEffect(() => {
+    if (msgs.length) last.current?.scrollIntoView({ block: 'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' });
+  }, [msgs.length]);
   return (
-    <section className="ask">
-      <h2 className="rep-h">{t('res.ask')}</h2>
-      <div className="ask-chips">
-        {[1, 2, 3].map(i => (
-          <button key={i} type="button" className="chip" onClick={() => send(t(`res.ask.q${i}`))} disabled={busy}>{t(`res.ask.q${i}`)}</button>
-        ))}
+    <section className="ask" aria-labelledby="ask-title">
+      <div className="ask-head">
+        <h2 className="rep-h" id="ask-title">{t('res.ask')}</h2>
+        <p className="muted">{labels('', 'ИИ отвечает по тексту этого договора и может ошибиться. Сверяй ответ с пунктом.', 'The AI answers from the text of this contract and can be wrong. Check the answer against the clause.', 'ЖИ осы шарт мәтіні бойынша жауап береді және қателесуі мүмкін. Жауапты тармақпен салыстырыңыз.')}</p>
       </div>
-      {msgs.length > 0 && (
-        <div className="ask-msgs">
-          {msgs.map((m, i) => (
-            <div key={i} className={`msg msg-${m.role} ${m.error ? 'is-error' : ''}`}>
-              <p>{m.text}</p>
-              {m.quote && <blockquote><mark className="marked">{m.quote}</mark></blockquote>}
-              {m.lawId && <LawChip id={m.lawId} law={m.law} />}
-            </div>
+      <div className="ask-main">
+        {(msgs.length > 0 || busy) && (
+          <div className="talk" aria-live="polite">
+            {msgs.map((m, i) => (
+              <div key={i} ref={i === msgs.length - 1 ? last : undefined} className={`talk-${m.role}${m.error ? ' is-error' : ''}`}>
+                <p>{m.role === 'bot' ? whole(m.text) : m.text}</p>
+                {m.quote && <blockquote><mark className="marked">{m.quote}</mark></blockquote>}
+                {m.lawId && <LawChip id={m.lawId} law={m.law} />}
+              </div>
+            ))}
+            {busy && <p className="talk-wait">{labels('', 'Читаю договор', 'Reading the contract', 'Шартты оқып жатырмын')}<span /><span /><span /></p>}
+          </div>
+        )}
+        <form className="ask-form" onSubmit={e => { e.preventDefault(); if (q.trim().length < 3) input.current.focus(); else send(); }}>
+          <input ref={input} value={q} onChange={e => setQ(e.target.value)} aria-label={t('res.ask')} placeholder={t('res.ask.ph')} maxLength={500} enterKeyHint="send" />
+          <button type="submit" disabled={busy}>{t('res.ask.btn')}
+            <svg width="18" height="18" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+          </button>
+        </form>
+        <ul className="ask-ideas">
+          {[1, 2, 3].filter(i => !msgs.some(m => m.text === t(`res.ask.q${i}`))).map(i => (
+            <li key={i}><button type="button" onClick={() => send(t(`res.ask.q${i}`))} disabled={busy}>{t(`res.ask.q${i}`)}</button></li>
           ))}
-          {busy && <div className="msg msg-bot is-typing"><span /><span /><span /></div>}
-        </div>
-      )}
-      <form className="ask-form" onSubmit={e => { e.preventDefault(); send(); }}>
-        <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('res.ask.ph')} maxLength={500} />
-        <button type="submit" className="btn btn-ink" disabled={busy || q.trim().length < 3}>{t('res.ask.btn')}</button>
-      </form>
+        </ul>
+      </div>
     </section>
   );
 }
@@ -307,7 +329,7 @@ export default function Results({ analysis: a, onBack, still, onFull }) {
           </div>
           {a.flags.length > 0 && (
             <div className="flags-foot">
-              {matches && <p className="muted">{matches.filter(Boolean).length}/{matches.length}. {t('res.evidence')}</p>}
+              {matches && <p className="muted">{labels('', 'Цитаты нашлись в тексте', 'Quotes found in the text', 'Мәтіннен табылған дәйексөз')}: {matches.filter(Boolean).length} {labels('', 'из', 'of', '/')} {matches.length}. {t('res.evidence')}</p>}
               {a.flags.length > 1 && <button type="button" className="linkbtn" onClick={() => setOpen(new Set(allOpen ? [] : a.flags.keys()))}>
                 {allOpen ? labels('', 'Свернуть все', 'Close all', 'Бәрін жабу') : labels('', 'Раскрыть все', 'Open all', 'Бәрін ашу')}
               </button>}

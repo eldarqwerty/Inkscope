@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
+import { cleanLogin, loginAddress, MIN_PASSWORD } from '../shared/login.js';
 
 const url = process.env.VITE_SUPABASE_URL;
 const key = process.env.SUPABASE_SECRET_KEY;
@@ -17,6 +18,22 @@ async function member(req) {
   if (!admin || !req.headers.authorization?.startsWith('Bearer ')) return null;
   const { data, error } = await admin.auth.getUser(req.headers.authorization.slice(7));
   return error ? null : data.user?.id;
+}
+
+/** Creates an account at once: a login has no mailbox, so there is nothing to confirm. */
+export async function signup(req, res, _next, client = admin) {
+  res.set('Cache-Control', 'no-store');
+  if (!client) return res.sendStatus(503);
+  const login = cleanLogin(req.body?.login);
+  const password = req.body?.password;
+  if (!login) return res.status(400).json({ error: 'bad_login' });
+  if (typeof password !== 'string' || password.length < MIN_PASSWORD || password.length > 72) return res.status(400).json({ error: 'weak_password' });
+  const { error } = await client.auth.admin.createUser({ email: loginAddress(login), password, email_confirm: true });
+  if (!error) return res.json({ ok: true });
+  if (error.code === 'email_exists' || error.code === 'user_already_exists') return res.status(409).json({ error: 'taken' });
+  if (error.code === 'weak_password') return res.status(400).json({ error: 'weak_password' });
+  console.warn('Sign-up failed', error.code || error.status);
+  res.status(503).json({ error: 'unavailable' });
 }
 
 export async function account(req, res) {

@@ -1,37 +1,14 @@
 import { prices } from '../../shared/plans.js';
-import { useEffect, useRef, useState } from 'react';
-import { Link } from '../lib/router.jsx';
+import { useRef, useState } from 'react';
+import { Link, useRouter } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { useLabels } from '../lib/labels.js';
 import { loadHistory, clearHistory, removeFromHistory } from '../lib/history.js';
-import { configured, authClient, accountRequest, localUsage, savedDrafts, storeDrafts } from '../lib/profile.js';
+import { configured, authClient, accountRequest, useAccount, localUsage, savedDrafts, storeDrafts } from '../lib/profile.js';
+import { loginName } from '../../shared/login.js';
+import { Arrow } from './Tools.jsx';
 import Results from './Results.jsx';
 import { DocumentEditor } from '../components/DocumentEditor.jsx';
-
-function useAccount() {
-  const [user, setUser] = useState(null);
-  const [profile, set] = useState(null);
-  const [message, notify] = useState('');
-  useEffect(() => {
-    if (!configured) return;
-    let subscription, active = true;
-    authClient().then(auth => {
-      if (!active) return;
-      subscription = auth.onAuthStateChange((_event, session) => {
-        setUser(session?.user || null);
-        set(null);
-      }).data.subscription;
-    }).catch(() => notify('error'));
-    return () => { active = false; subscription?.unsubscribe(); };
-  }, []);
-  useEffect(() => {
-    if (!user) return;
-    let active = true;
-    accountRequest('profile').then(p => { if (active) set(p); }).catch(() => notify('error'));
-    return () => { active = false; };
-  }, [user]);
-  return { user, profile, set, message, notify };
-}
 
 const metrics = ['scans','drafts','questions'];
 
@@ -104,17 +81,17 @@ export function Pricing() {
       {[copy('Individuals', 'Для себя', 'Жеке тұлғаларға'), copy('Organizations', 'Организациям', 'Ұйымдарға')].map((title, i) =>
         <button type="button" key={title} aria-pressed={teams === Boolean(i)} className={teams === Boolean(i) ? 'is-on' : ''} onClick={() => setTeams(Boolean(i))}>{title}</button>)}
     </div>
-    <div className={teams ? 'duo offers' : 'plans offers'}>
-      {cards.map(card => <section key={card.id} className={'panel card offer ' + (card.id === 'single' || card.id === 'business' ? 'active-plan' : '')}>
+    <div className={`offers${teams ? ' is-two' : ''}`}>
+      {cards.map(card => <section key={card.id} className={'offer' + (card.id === 'single' || card.id === 'business' ? ' is-main' : '')}>
         <h2 className="h3">{card.title}</h2>
         <p>{card.buyer}</p>
         <div><strong className="price">{card.price}</strong> <span className="small">{card.unit}</span></div>
         <ul>{card.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
         <div className="offer-actions">
-          {card.link ? <Link className="btn btn-marker" to={card.link}>{card.action} →</Link> :
-            <button type="button" className="btn btn-marker" aria-haspopup="dialog"
+          {card.link ? <Link className="btn btn-ghost" to={card.link}>{card.action} →</Link> :
+            <button type="button" className={`btn ${card.id === 'pro' ? 'btn-ghost' : 'btn-marker'}`} aria-haspopup="dialog"
               onClick={() => { select(card); dialog.current.showModal(); }}>
-              {copy('Buy', 'Купить', 'Сатып алу')} · {card.price}
+              {copy('Try for free', 'Попробовать бесплатно', 'Тегін көру')}
             </button>}
           {interest(card.id)}
         </div>
@@ -135,8 +112,8 @@ export function Pricing() {
         <Link className="btn btn-ink" to="/scan">{t('nav.cta')} →</Link>
       </div>
     </dialog>
-    <section className="card panel estimate">
-      <label htmlFor="volume">{copy('AI reviews per month', 'Проверок с ИИ в месяц', 'Айына ЖИ арқылы тексеру саны')}
+    <section className="estimate-volume">
+      <label className="field" htmlFor="volume">{copy('AI reviews per month', 'Проверок с ИИ в месяц', 'Айына ЖИ арқылы тексеру саны')}
         <input id="volume" type="number" min="1" max="300" value={volume} onChange={e => setVolume(e.target.value === '' ? '' : Math.min(300, Math.max(1, Math.round(Number(e.target.value)))))} />
       </label>
       <div aria-live="polite">{volume !== '' && <>
@@ -149,8 +126,9 @@ export function Pricing() {
 }
 
 export default function Account() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const l = useLabels();
+  const { navigate } = useRouter();
   const { user, profile, message, notify } = useAccount();
   const [drafts, update] = useState(savedDrafts);
   const [stats, setStats] = useState(localUsage);
@@ -165,67 +143,57 @@ export default function Account() {
     setStats(localUsage());
     update([]);
   }
-  async function act(action,email) {
+  async function act(action) {
+    if (action === 'delete' && !window.confirm(l('confirmDelete'))) return;
     notify(''); wait(true);
     try {
-      const auth = await authClient();
-      const redirectTo = location.origin + location.pathname;
-      if (action === 'delete') {
-        if (!window.confirm(l('confirmDelete'))) return;
-        await accountRequest('delete');
-        clear();
-        await auth.signOut({scope:'local'});
-        location.reload();
-        return;
-      }
-      const { error } = action === 'google'
-        ? await auth.signInWithOAuth({ provider:'google', options:{ redirectTo } })
-        : action === 'logout' ? await auth.signOut({scope:'local'})
-        : await auth.signInWithOtp({ email, options:{ emailRedirectTo:redirectTo } });
+      if (action === 'delete') { await accountRequest('delete'); clear(); }
+      const { error } = await (await authClient()).signOut({scope:'local'});
       if (error) throw error;
-      if (action === 'email') notify('sent');
-    } catch { notify('error'); } finally { wait(false); }
+      navigate('/login');
+    } catch { notify('error'); wait(false); }
   }
   if (open) return <main className="page creator"><div className="wrap">{open.analysis
     ? <Results analysis={open.analysis} onBack={() => show(null)} />
     : <DocumentEditor initial={open.text} id={open.id} onBack={() => { update(savedDrafts()); show(null); }} />}</div></main>;
-  return <main className="page"><div className="wrap suite">
-    <header className="page-head"><p className="kicker">{l('free')}</p><h1 className="h1">{l('account')}</h1></header>
+  const date = new Intl.DateTimeFormat({ ru:'ru-RU', en:'en-GB', kk:'kk-KZ' }[lang], { day:'numeric', month:'long' });
+  const lists = [
+    { title: l('files'), rows: drafts, to: '/create', action: t('nav.create'), empty: l('', 'Здесь появятся договоры, которые ты составишь и сохранишь.', 'Contracts you create and save will appear here.', 'Мұнда сіз жасап, сақтаған шарттар шығады.') },
+    { title: t('scan.history'), rows: history, to: '/scan', action: t('nav.cta'), empty: l('', 'Здесь появятся отчёты, если включить сохранение на странице проверки.', 'Reports will appear here if you turn on saving on the check page.', 'Тексеру бетінде сақтауды қоссаңыз, есептер осында шығады.') },
+  ];
+  return <main className="page"><div className="wrap suite account">
+    <header className="account-head">
+      <div>
+        <h1 className="h1">{user ? loginName(user) : l('account')}</h1>
+        {!user && <p className="lead">{l('guestInfo')}</p>}
+      </div>
+      {user ? <button disabled={pending} className="btn btn-ghost" onClick={() => act('logout')}>{l('logout')}</button>
+        : configured && <Link className="btn btn-ink btn-lg" to="/login">{l('signin')} <Arrow /></Link>}
+    </header>
+    {message && <p role="status" className="field-error">{l(message)}</p>}
     {profile?.role === 'founder' && <FounderBadge />}
-    <div className="duo">
-      <section className="panel card">
-        <h2 className="h3">{user?.email || l('guest')}</h2>
-        {!configured ? <p>{l('guestInfo')}</p> : user ? <div className="actions">
-          <button disabled={pending} className="btn btn-ghost" onClick={() => act('logout')}>{l('logout')}</button>
-          <button disabled={pending} className="textbtn danger" onClick={() => act('delete')}>{l('deleteAccount')}</button>
-        </div> : <>
-          <button className="btn btn-ink" disabled={pending} onClick={() => act('google')}>{l('google')}</button>
-          <form onSubmit={e => {e.preventDefault(); act('email',e.currentTarget.elements.email.value.trim());}}>
-            <input name="email" required aria-label="Email" placeholder="name@example.com" type="email" autoComplete="email" />
-            <button className="btn btn-ghost" disabled={pending}>{l('email')}</button>
-          </form>
-        </>}
-        {message && <p role="status">{l(message)}</p>}
-        <div className="actions"><Link to="/privacy">{t('nav.privacy')}</Link><Link to="/terms">{l('terms')}</Link></div>
-      </section>
-      <section className="panel card"><h2 className="h3">{l('stats')}</h2>
-        <dl>{metrics.map(k => <div className="pair" key={k}><dt>{l(k)}</dt><dd className="mono">{usage[k] ?? (user && !profile ? '—' : 0)}{profile?.role === 'founder' && ' / ∞'}</dd></div>)}</dl>
-        <Link to="/pricing">{l('pricing')} →</Link>
-      </section>
-    </div>
-    <div className="pair"><strong>{l('local')}</strong><button className="textbtn" onClick={() => window.confirm(l('confirm')) && clear()}>{l('clear')}</button></div>
-    <p className="small muted">{l('storeNote')}</p>
-    <div className="duo">{[drafts,history].map((list,i) => <section key={i} className="panel card">
-      <h2 className="h3">{i ? t('scan.history') : l('files')}</h2>
-      {!list.length && <p className="muted">{l('empty')}</p>}
-      {list.map(row => <div key={row.id} className="pair">
-        <button className="textbtn" onClick={() => {show(row);window.scrollTo(0,0);}}>{row.analysis?.summary.title || row.text?.split('\n')[0] || l('edit')} · {new Date(row.createdAt).toLocaleDateString()}</button>
-        <button className="iconbtn" aria-label={l('remove')} onClick={() => {
+    <section aria-label={l('stats')}>
+      <dl className="counts">{metrics.map(k => <div key={k}><dt>{l(k)}</dt><dd>{usage[k] ?? (user && !profile ? '—' : 0)}{profile?.role === 'founder' && <small> / ∞</small>}</dd></div>)}</dl>
+      <p className="field-note">{l('stats')}. {l('', 'Сейчас всё бесплатно.', 'Everything is free for now.', 'Қазір бәрі тегін.')} <Link to="/pricing">{l('pricing')}</Link></p>
+    </section>
+    {lists.map(({ title, rows, to, action, empty }, i) => <section key={i} className="archive">
+      <div className="archive-head"><h2 className="h2-tool">{title}</h2><Link className="textbtn" to={to}>{action}</Link></div>
+      {!rows.length ? <p className="muted">{empty}</p> : <ul>{rows.map(row => <li key={row.id}>
+        <button type="button" className="archive-row" onClick={() => {show(row);window.scrollTo(0,0);}}>
+          <span>{row.analysis?.summary.title || row.text?.split('\n')[0] || l('edit')}</span><time dateTime={row.createdAt}>{date.format(new Date(row.createdAt))}</time>
+        </button>
+        <button type="button" className="iconbtn" aria-label={l('remove')} onClick={() => {
           if (i) refresh(removeFromHistory(row.id));
-          else {storeDrafts(list.filter(d => d.id !== row.id)); update(savedDrafts());}
+          else {storeDrafts(rows.filter(d => d.id !== row.id)); update(savedDrafts());}
         }}>×</button>
-      </div>)}
-      <Link to={i ? '/scan' : '/create'}>{t(i ? 'nav.cta' : 'nav.create')} →</Link>
-    </section>)}</div>
+      </li>)}</ul>}
+    </section>)}
+    <footer className="account-foot">
+      <p className="field-note">{l('storeNote')}</p>
+      <div className="actions">
+        <button type="button" className="quiet" onClick={() => window.confirm(l('confirm')) && clear()}>{l('clear')}</button>
+        {user && <button type="button" disabled={pending} className="quiet danger" onClick={() => act('delete')}>{l('deleteAccount')}</button>}
+      </div>
+    </footer>
   </div></main>;
 }

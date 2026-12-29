@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import Logo from './Logo.jsx';
 import { Link, toHref, useRouter } from '../lib/router.jsx';
 import { useI18n, LANG_LABEL } from '../i18n.jsx';
+import { configured, storedUser } from '../lib/profile.js';
+import { loginName } from '../../shared/login.js';
 import { scrollToTarget } from '../lib/motion.js';
 
 export function LangSwitch({ compact = false }) {
@@ -52,6 +54,8 @@ export default function Nav() {
     };
   }, [path]);
 
+  const user = storedUser();
+  const door = configured && !user ? '/login' : '/account';
   const current = to => path === to ? 'page' : undefined;
   const goHome = e => {
     if (path !== '/' || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
@@ -80,6 +84,10 @@ export default function Nav() {
         </nav>
         <div className="nav-right">
           <LangSwitch />
+          <Link className={`nav-user${user ? ' is-in' : ''}`} to={door} aria-current={current(door)} aria-label={user ? `${l('account')}: ${loginName(user)}` : door === '/login' ? l('signin') : l('account')}>
+            {user ? <b aria-hidden="true">{loginName(user)[0].toUpperCase()}</b>
+              : <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 10.2a3.6 3.6 0 1 0 0-7.2 3.6 3.6 0 0 0 0 7.2ZM3.2 17.2c.7-3 3.4-4.7 6.8-4.7s6.1 1.7 6.8 4.7" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" /></svg>}
+          </Link>
           <button type="button" className="menu-trigger" aria-label={l('menu')} aria-expanded={expanded} aria-controls="all-links" onClick={() => toggle(!expanded)}>
             <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d={expanded ? 'M4 4l12 12M4 16L16 4' : 'M2 5h16M2 10h16M2 15h16'} stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"/></svg>
           </button>
