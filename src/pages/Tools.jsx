@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { diffWordsWithSpace } from 'diff';
+import { diffText } from '../lib/text.js';
 import { Link } from '../lib/router.jsx';
 import { useLabels } from '../lib/labels.js';
 import { useI18n } from '../i18n.jsx';
@@ -108,7 +108,7 @@ export function Compare() {
         set(old=>old.map((t,j)=>j===i?text:t)); show(null);
       }} />
     </section>)}</div>
-    <div className="actions"><button className="btn btn-ink" disabled={v.some(x=>!x.trim())} onClick={()=>show(v.some(x=>x.length>60000) ? false : diffWordsWithSpace(...v,{maxEditLength:1200,timeout:500}) || false)}>{l('compare')}</button>
+    <div className="actions"><button className="btn btn-ink" disabled={v.some(x=>!x.trim())} onClick={()=>show(v.some(x=>x.length>60000) ? false : diffText(...v,{maxEditLength:1200,timeout:500}) || false)}>{l('compare')}</button>
       <button className="textbtn" onClick={()=>{set(['','']);show(null);}}>{l('','Очистить','Clear','Тазалау')}</button></div>
     {diff===false && <p role="alert">{l('', 'Слишком много различий или больше 60 000 символов. Сравни по разделам.','Too many edits or over 60,000 characters. Compare smaller sections.','Өзгерістер тым көп немесе 60 000 таңбадан асты. Бөліктермен салыстырыңыз.')}</p>}
     {diff && <section className="panel card">

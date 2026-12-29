@@ -9,6 +9,7 @@ import CheckedOn from '../components/CheckedOn.jsx';
 import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { gsap, reducedMotion } from '../lib/motion.js';
+import { whole } from '../lib/text.js';
 import { warmUp } from '../lib/api.js';
 import { sampleAnalysis } from '../samples.js';
 import { ACTS, LAW_COUNTS, LAW_REFS, LAW_BASE_CHECKED_ON, lawLabel, lawUrl } from '../../shared/kzLaw.js';
@@ -52,9 +53,6 @@ function Hero() {
     </section>
   );
 }
-
-/** Keeps a sum such as 4 500 ₸ on one line. */
-const whole = text => text.replace(/(\d) (?=\d{3}|₸)/g, '$1\u00a0');
 
 /** Contract text with the yellow marker, drawn once when it comes into view. */
 function Marked({ children }) {

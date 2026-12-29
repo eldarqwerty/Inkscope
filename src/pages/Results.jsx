@@ -1,4 +1,7 @@
-import Review from '../components/Review.jsx';
+import Revision from '../components/Review.jsx';
+import Receipt from '../components/Receipt.jsx';
+import { scenarios } from '../../shared/impact.js';
+import '../styles/report.css';
 import { Costs, RuleChecks } from './Tools.jsx';
 import { useLabels } from '../lib/labels.js';
 import { matchQuotes } from '../../shared/evidence.js';
@@ -7,6 +10,7 @@ import { flushSync } from 'react-dom';
 import { useI18n } from '../i18n.jsx';
 import LawChip from '../components/LawChip.jsx';
 import { askContract, STATIC } from '../lib/api.js';
+import { whole } from '../lib/text.js';
 import { downloadIcs } from '../lib/ics.js';
 import { downloadRiskCard } from '../lib/riskCard.js';
 import { gsap, reducedMotion, scrollToTarget } from '../lib/motion.js';
@@ -45,68 +49,40 @@ function segmentText(text, flags) {
   return { segs, matches, found: new Set(segs.map(h => h.i)) };
 }
 
+/** What was found, in one or two lines under the title. */
 function Verdict({ a }) {
   const { lang, t } = useI18n();
+  const l = useLabels();
   // 1 пункт, 2 пункта, 5 пунктов.
   const form = { one: '1', few: 'Few' };
-  const count = (key, n) => t(key + (form[new Intl.PluralRules(lang).select(n)] || ''));
-  const counts = { high: 0, medium: 0, low: 0 };
-  a.flags.forEach(f => { counts[f.risk] += 1; });
+  const count = (key, n) => `${n} ${t(key + (form[new Intl.PluralRules(lang).select(n)] || ''))}`;
   const viol = a.flags.filter(f => f.lawStatus === 'violates').length;
-  const issues = a.flags.length;
-  const gaps = a.missing?.length || 0;
-  const level = counts.high ? 'high' : issues || gaps ? 'medium' : 'low';
-  const total = a.flags.length || 1;
+  const rest = a.flags.length - viol;
+  const level = a.flags.some(f => f.risk === 'high') ? 'high' : a.flags.length || a.missing?.length ? 'medium' : 'low';
   return (
-    <section className={`verdict is-${level}`}>
-      <div className="verdict-main">
-        <span className="tag">{t(`res.type.${a.summary.contractType || 'other'}`)}</span>
-        <h1 className="verdict-h">{t(`res.verdict.${level}`)}</h1>
-        <p className="verdict-title">{a.summary.title}</p>
-        <p className="verdict-overview">{a.summary.overview}</p>
-      </div>
-      <div className="verdict-score">
-        {viol > 0 ? (
-          <>
-            <span className="verdict-num">{viol}</span>
-            <span className="verdict-numlabel">{count('res.violations', viol)}</span>
-          </>
-        ) : (
-          <>
-            <span className="verdict-num">{issues}</span>
-            <span className="verdict-numlabel">{issues ? count('res.issues', issues) : t('res.noIssues')}</span>
-          </>
-        )}
-        <div className="meter" aria-hidden="true">
-          {['high', 'medium', 'low'].map(r => counts[r] > 0 && (
-            <span key={r} className={`meter-${r}`} style={{ flexGrow: counts[r] / total }} />
-          ))}
-        </div>
-        <div className="meter-legend mono">
-          {['high', 'medium', 'low'].map(r => (
-            <span key={r}><i className={`dot dot-${r}`} />{counts[r]} {t(`res.${r}`).toLowerCase()}</span>
-          ))}
-        </div>
-      </div>
-    </section>
+    <div className={`verdict is-${level}`}>
+      <p className="verdict-main">{viol ? count('res.violations', viol) : t(`res.verdict.${level}`)}</p>
+      {rest > 0 && <p>{viol > 0 && l('', 'И ещё', 'Plus', 'Тағы')} {count('res.issues', rest)}</p>}
+    </div>
   );
 }
 
 function Ledger({ a }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const day = iso => iso.split('-').reverse().join(lang === 'en' ? '/' : '.');
   const rows = [['parties', a.summary.parties], ['money', a.summary.money], ['dates', a.summary.dates], ['term', a.summary.term]];
   return (
     <dl className="ledger">
       {rows.filter(([, v]) => v).map(([k, v]) => (
-        <div key={k}><dt>{t(`res.${k}`)}</dt><dd>{v}</dd></div>
+        <div key={k}><dt>{t(`res.${k}`)}</dt><dd>{whole(v)}</dd></div>
       ))}
       {a.summary.deadlineISO && (
         <div className="ledger-deadline">
           <dt>{t('res.deadline')}</dt>
           <dd>
-            <span className="mono">{a.summary.deadlineISO}</span> · {a.summary.deadlineLabel}
-            {!STATIC && <button type="button" className="textbtn" onClick={() => downloadIcs(a.summary.deadlineISO, `inkscope: ${a.summary.deadlineLabel || a.summary.title}`)}>
-              + {t('res.cal')}
+            <span>{day(a.summary.deadlineISO)}. {a.summary.deadlineLabel}</span>
+            {!STATIC && <button type="button" className="linkbtn" onClick={() => downloadIcs(a.summary.deadlineISO, `inkscope: ${a.summary.deadlineLabel || a.summary.title}`)}>
+              {t('res.cal')}
             </button>}
           </dd>
         </div>
@@ -115,44 +91,42 @@ function Ledger({ a }) {
   );
 }
 
-function FlagCard({ f, i, open, onToggle, selected, matched, found, onJump, copied, copy }) {
+function Flag({ f, i, open, onToggle, selected, matched, found, onJump, copied, copy }) {
   const { t } = useI18n();
+  const l = useLabels();
+  const broken = f.lawStatus === 'violates';
+  const level = {
+    high: l('', 'Высокий риск', 'High risk', 'Жоғары тәуекел'),
+    medium: l('', 'Средний риск', 'Medium risk', 'Орташа тәуекел'),
+    low: l('', 'Низкий риск', 'Low risk', 'Төмен тәуекел'),
+  }[f.risk];
   return (
-    <article tabIndex={-1} className={`flag is-${f.risk}${selected ? " is-selected" : ""}`} id={`flag-${i}`} data-reveal>
-      <h3 className="flag-title">
+    <article tabIndex={-1} className={`flag${selected ? ' is-selected' : ''}`} id={`flag-${i}`}>
+      <h3>
         <button type="button" className="flag-toggle" aria-expanded={open} aria-controls={`flag-body-${i}`} onClick={() => onToggle(i)}>
-          <span className="flag-n mono">{String(i + 1).padStart(2, '0')}</span>
           <span className="flag-name">{f.title}</span>
-          <span className={`pill pill-${f.risk}`}>{t(`res.${f.risk}`)}</span>
+          <span className={`flag-status is-${broken ? 'high' : f.risk}`}>{broken ? t('res.status.violates') : level}</span>
           <span className="flag-arrow" aria-hidden="true" />
         </button>
       </h3>
       <div className="flag-body" id={`flag-body-${i}`} hidden={!open}>
-        <p className="flag-expl">{f.explanation}</p>
+        <p>{whole(f.explanation)}</p>
         {matched === false && <p className="unmatched">{t('res.unmatched')}</p>}
         {f.quote && matched !== false && (
           <figure className="quote">
-            <figcaption className="quote-cap">
-              {matched ? t('res.quote') : t('res.fileQuote')}
-              {found && (
-                <button type="button" className="textbtn quote-jump" onClick={() => onJump(i)}>{t('res.show')} ↘</button>
-              )}
-            </figcaption>
-            <blockquote><mark className={`hl hl-${f.risk}`}>{f.quote}</mark></blockquote>
+            <blockquote><mark className="marked">{f.quote}</mark></blockquote>
+            {found
+              ? <button type="button" className="linkbtn quote-jump" onClick={() => onJump(i)}>{t('res.show')}</button>
+              : !matched && <figcaption>{t('res.fileQuote')}</figcaption>}
           </figure>
         )}
-        {f.lawRefId && (
-          <div className="flag-law">
-            <span className="flag-sublabel">{t('res.law')}</span>
-            <LawChip id={f.lawRefId} law={f.law} status={f.lawStatus} showRule />
-          </div>
-        )}
+        {f.lawRefId && <LawChip id={f.lawRefId} law={f.law} status={broken ? undefined : f.lawStatus} showRule />}
         {f.whatToSay && (
           <div className="say">
-            <span className="flag-sublabel">{t('res.say')}</span>
-            <p>{f.whatToSay}</p>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(`say-${i}`, f.whatToSay)}>
-              {copied === `say-${i}` ? t('res.copied') : t('res.copyMsg')}
+            <h4>{t('res.say')}</h4>
+            <p>{whole(f.whatToSay)}</p>
+            <button type="button" className="linkbtn" onClick={() => copy(`say-${i}`, f.whatToSay)}>
+              {copied === `say-${i}` ? t('res.copied') : l('', 'Скопировать сообщение', 'Copy the message', 'Хабарламаны көшіру')}
             </button>
           </div>
         )}
@@ -165,24 +139,19 @@ function Missing({ a }) {
   const { t } = useI18n();
   if (!a.missing?.length) return null;
   return (
-    <section className="block missing">
-      <h2 className="h3 block-h">{t('res.missing')}</h2>
-      <p className="muted small">{t('res.missing.sub')}</p>
-      <div className="missing-list">
-        {a.missing.map((m, i) => (
-          <div className="missing-item" key={i} data-reveal>
-            <span className="missing-plus" aria-hidden="true">+</span>
-            <div>
-              <h3 className="missing-title">{m.title}</h3>
-              <p>{m.why}</p>
-              {m.suggestedClause && (
-                <p className="missing-clause"><span className="flag-sublabel">{t('res.suggest')}</span>«{m.suggestedClause}»</p>
-              )}
-              {m.lawRefId && <LawChip id={m.lawRefId} law={m.law} />}
-            </div>
+    <section className="missing">
+      <h2 className="rep-h">{t('res.missing')}</h2>
+      <p className="muted">{t('res.missing.sub')}</p>
+      {a.missing.map((m, i) => (
+        <article className="missing-item" key={i}>
+          <h3>{m.title}</h3>
+          <div>
+            <p>{m.why}</p>
+            {m.suggestedClause && <p>{t('res.suggest')}: <q className="missing-clause">{m.suggestedClause}</q></p>}
+            {m.lawRefId && <LawChip id={m.lawRefId} law={m.law} />}
           </div>
-        ))}
-      </div>
+        </article>
+      ))}
     </section>
   );
 }
@@ -211,8 +180,8 @@ function Ask({ a, attachments }) {
     }
   };
   return (
-    <section className="block ask">
-      <h2 className="h3 block-h">{t('res.ask')}</h2>
+    <section className="ask">
+      <h2 className="rep-h">{t('res.ask')}</h2>
       {attachments?.length > 0 && <p className="small muted">{labels('', 'С каждым вопросом файлы повторно отправляются в Gemini. Они доступны только в этом открытом отчёте.', 'Each question resends the files to Gemini. Attachments are available only in this open report.', 'Әр сұрақпен бірге файлдар Gemini сервисіне қайта жіберіледі. Олар тек осы ашық есепте қолжетімді.')}</p>}
       <div className="ask-chips">
         {[1, 2, 3].map(i => (
@@ -224,7 +193,7 @@ function Ask({ a, attachments }) {
           {msgs.map((m, i) => (
             <div key={i} className={`msg msg-${m.role} ${m.error ? 'is-error' : ''}`}>
               <p>{m.text}</p>
-              {m.quote && <blockquote><mark className="hl hl-low">{m.quote}</mark></blockquote>}
+              {m.quote && <blockquote><mark className="marked">{m.quote}</mark></blockquote>}
               {m.lawId && <LawChip id={m.lawId} law={m.law} />}
             </div>
           ))}
@@ -252,13 +221,13 @@ export default function Results({ analysis: a, onBack, attachments }) {
   const root = useRef(null);
   const { segs, found, matches } = useMemo(() => (a.sourceText ? segmentText(a.sourceText, a.flags) : { segs: [], found: new Set() }), [a]);
   const labelLang = a.lang || lang;
+  const terms = a.financialTerms || {};
+  const sums = scenarios(terms, 1).length > 0;
 
   useLayoutEffect(() => {
     if (reducedMotion()) return;
     const ctx = gsap.context(() => {
-      gsap.from('.verdict > *', { autoAlpha: 0, y: 24, duration: 0.8, ease: 'power3.out', stagger: 0.1 });
-      gsap.from('.meter > span', { scaleX: 0, transformOrigin: 'left', duration: 1, ease: 'expo.out', delay: 0.3, stagger: 0.1 });
-      gsap.from('.flag, .missing-item', { autoAlpha: 0, y: 14, duration: .42, ease: 'power3.out', stagger: { amount: .32 }, delay: .12 });
+      gsap.from('.rep-top > *', { autoAlpha: 0, y: 18, duration: 0.7, ease: 'power3.out', stagger: 0.08 });
       gsap.fromTo('.doc .hl', { '--hl': '0%' }, { '--hl': '100%', duration: 0.6, ease: 'power2.inOut', stagger: { amount: .36 }, delay: .2 });
     }, root);
     return () => ctx.revert();
@@ -296,15 +265,9 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
   return (
     <div className="results" ref={root}>
-      <div className="res-bar">
-        <button type="button" className="btn btn-ghost btn-sm" onClick={onBack}>← {t('res.back')}</button>
-        <div className="res-actions">
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy('sum', summaryText())}>{copied === 'sum' ? t('res.copied') : t('res.copy')}</button>
-          {!STATIC && <button type="button" className="btn btn-ink btn-sm" onClick={() => downloadRiskCard(a, t, labelLang)}>{t('res.card')} ↓</button>}
-        </div>
-      </div>
+      <button type="button" className="linkbtn rep-back" onClick={onBack}>{t('res.back')}</button>
 
-      {a.sampleId && <p className="note-sample">{t('res.sampleNote')}</p>}
+      {a.sampleId && <p className="muted rep-sample">{t('res.sampleNote')}</p>}
 
       {a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем то, что нашли правила и поиск по законам.', 'The AI did not answer. These are the results of fixed rules and a law search.', 'ЖИ жауап бермеді. Ережелер мен заң іздеуінің нәтижесі көрсетілген.')}</p>}
 
@@ -314,19 +277,32 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
       {a.fromPhoto && <p className="note-sample">{labels('', 'Текст прочитан с фото. Сверь суммы и даты с оригиналом.', 'The text was read from your photo. Check the sums and dates against the original.', 'Мәтін фотодан оқылды. Сомалар мен күндерді түпнұсқамен салыстырыңыз.')}{a.sourceText.includes('[?]') && labels('', ' Знак [?] стоит там, где прочитать не удалось.', ' [?] marks what could not be read.', ' [?] белгісі оқылмаған жерді көрсетеді.')}</p>}
 
-      <Verdict a={a} />
+      <header className={`rep-top${sums ? ' has-sums' : ''}`}>
+        <div className="rep-title">
+          <h1 className="verdict-h">{whole(a.summary.title) || t(`res.type.${a.summary.contractType || 'other'}`)}</h1>
+          <Verdict a={a} />
+        </div>
+        {sums && <Receipt key={labelLang + a.sampleId} terms={terms} />}
+        <div className="rep-about">
+          <p>{whole(a.summary.overview)}</p>
+          <div className="res-actions">
+            {!STATIC && <button type="button" className="btn btn-ink" onClick={() => downloadRiskCard(a, t, labelLang)}>{labels('', 'Сохранить карточку рисков', 'Save the risk card', 'Тәуекел картасын сақтау')}</button>}
+            <button type="button" className="linkbtn" onClick={() => copy('sum', summaryText())}>{copied === 'sum' ? t('res.copied') : t('res.copy')}</button>
+          </div>
+        </div>
+      </header>
       <div className={`res-body ${segs.length ? 'has-doc' : ''}`}>
         <div className="res-col">
-          {a.flags.length > 0 && <h2 className="h3 block-h">{t('res.flags')}</h2>}
+          {a.flags.length > 0 && <h2 className="rep-h">{t('res.flags')}</h2>}
           <div className="flags">
             {a.flags.map((f, i) => (
-              <FlagCard key={i} open={open.has(i)} onToggle={toggle} selected={selected === i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
+              <Flag key={i} open={open.has(i)} onToggle={toggle} selected={selected === i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
             ))}
           </div>
           {a.flags.length > 0 && (
             <div className="flags-foot">
-              {matches && <p className="small muted"><strong className="mono">{matches.filter(Boolean).length} / {matches.length}</strong> {t('res.evidence')}</p>}
-              {a.flags.length > 1 && <button type="button" className="textbtn" onClick={() => setOpen(new Set(allOpen ? [] : a.flags.keys()))}>
+              {matches && <p className="muted">{matches.filter(Boolean).length}/{matches.length}. {t('res.evidence')}</p>}
+              {a.flags.length > 1 && <button type="button" className="linkbtn" onClick={() => setOpen(new Set(allOpen ? [] : a.flags.keys()))}>
                 {allOpen ? labels('', 'Свернуть все', 'Close all', 'Бәрін жабу') : labels('', 'Раскрыть все', 'Open all', 'Бәрін ашу')}
               </button>}
             </div>
@@ -335,10 +311,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
         {segs.length > 0 && (
           <aside className="res-doc">
-            <div className="doc-head">
-              <h2 className="h3">{t('res.doc')}</h2>
-              <p className="muted small">{t('res.doc.sub')}</p>
-            </div>
+            <h2 className="rep-h">{t('res.doc')}</h2>
             <div className="doc" ref={docRef}>
               {segs.map((s, k) => (s.i === undefined ? (
                 <span key={k}>{s.text}</span>
@@ -348,7 +321,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
                   role="button"
                   tabIndex={0}
                   aria-controls={`flag-${s.i}`}
-                  className={`hl hl-${s.risk}${selected === s.i ? ' is-selected' : ''}`}
+                  className={`hl${selected === s.i ? ' is-selected' : ''}`}
                   data-flag={s.i}
                   onClick={() => showFlag(s.i)}
                   onKeyDown={e => {
@@ -358,20 +331,26 @@ export default function Results({ analysis: a, onBack, attachments }) {
                     }
                   }}
                 >
-                  <sup className="mono">{String(s.i + 1).padStart(2, '0')}</sup>{s.text}
+                  {s.text}
                 </mark>
               )))}
             </div>
+            <p className="muted">{t('res.doc.sub')}</p>
           </aside>
         )}
       </div>
 
-      <Review key={a.sampleId ? a.sampleId + a.lang : "report"} analysis={a} />
       <Missing a={a} />
       {a.jurisdiction === 'KZ' && a.sourceText && <RuleChecks text={a.sourceText} />}
       <Ledger a={a} />
-      <details className="cost-details"><summary>{labels('costs')} · ₸</summary><Costs /></details>
-      {a.sourceText?.length >= 40 || attachments?.length ? <Ask a={a} attachments={attachments} /> : <p className="muted small">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
+      <div className="rep-tools">
+        <details>
+          <summary>{labels('', 'Внести правки в договор', 'Edit the contract', 'Шартқа түзету енгізу')}</summary>
+          <Revision key={a.sampleId ? a.sampleId + a.lang : 'report'} analysis={a} />
+        </details>
+        <details><summary>{labels('', 'Посчитать расходы вручную', 'Count the costs by hand', 'Шығынды қолмен есептеу')}</summary><Costs /></details>
+      </div>
+      {a.sourceText?.length >= 40 || attachments?.length ? <Ask a={a} attachments={attachments} /> : <p className="muted">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
       <p className="disclaimer">{t('res.disclaimer')}</p>
     </div>
   );

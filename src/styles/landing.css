@@ -132,7 +132,6 @@
 .final-h:lang(kk) { font-size: clamp(2.3rem, 5vw, 4.4rem); line-height: 1.08; }
 .final-inner .btn { margin-bottom: 0.7rem; }
 .final-h em { display: block; }
-.final .snow { opacity: .28; }
 
 @media (max-width: 980px) {
   .hero-grid { grid-template-columns: 1fr; }
@@ -165,8 +164,7 @@ a.lb-item:hover .lb-ext { opacity: 1; color: var(--gold); }
 .src-link { color: inherit; text-decoration: underline; text-decoration-color: rgba(255, 200, 61, 0.55); text-underline-offset: 3px; transition: color 0.2s, text-decoration-color 0.2s; }
 .src-link:hover, .src-link:focus-visible { color: var(--accent-light); text-decoration-color: var(--gold); }
 
-/* ---------- New Year: snow + FAQ card ---------- */
-.snow { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 0; pointer-events: none; }
+/* ---------- New Year: FAQ card ---------- */
 .hero > .wrap, .final > .wrap { position: relative; z-index: 1; }
 .final { position: relative; overflow: hidden; }
 .faq-side { display: grid; align-content: start; justify-items: start; gap: 18px; }

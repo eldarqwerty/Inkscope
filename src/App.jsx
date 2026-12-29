@@ -50,7 +50,7 @@ export default function App() {
       {HOLIDAY && path === '/' && <Garland className="top-garland" />}
       {page}
       <Footer />
-      {HOLIDAY && path === '/' && <Snow color="92, 136, 196" />}
+      {HOLIDAY && path === '/' && <Snow />}
     </>
   );
 }

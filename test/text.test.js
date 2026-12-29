@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { diffText, whole } from '../src/lib/text.js';
+
+test('comparison keeps Cyrillic words whole and loses no text', () => {
+  const before = 'Заёмщик уплачивает сбор 4 500 тенге.\nСрок 30 күн.', after = 'Заёмщик не уплачивает сбор.\nСрок 60 күн.';
+  const parts = diffText(before, after);
+  assert.equal(parts.filter(p => !p.added).map(p => p.value).join(''), before);
+  assert.equal(parts.filter(p => !p.removed).map(p => p.value).join(''), after);
+  assert.deepEqual(parts.filter(p => p.added).map(p => p.value.trim()), ['не', '60']);
+});
+
+test('sums stay on one line', () => {
+  assert.equal(whole('150 000 ₸ на 30 дней'), '150\u00a0000\u00a0₸ на 30 дней');
+  assert.equal(whole(undefined), '');
+});

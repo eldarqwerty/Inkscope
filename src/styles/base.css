@@ -248,8 +248,8 @@ h1, h2, h3 { margin: 0; font-weight: inherit; }
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
 }
 
-/* ---------- New Year: per-section snow ---------- */
-.snow.snow-block { position: absolute; top: 0; left: 0; right: auto; bottom: auto; z-index: 3; pointer-events: none; }
+/* ---------- New Year: snow ---------- */
+.snow { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 90; pointer-events: none; }
 
 /* multicoloured garland: hangs at the top of the first screen, under the nav; it scrolls away with the page */
 .garland { position: absolute; left: 0; right: 0; pointer-events: none; z-index: 2; line-height: 0; }
