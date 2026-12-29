@@ -54,7 +54,9 @@ export async function drawRiskCard(analysis, t, lang) {
   wrap(ctx, verdict, W - P * 2).slice(0, 2).forEach((l, i) => ctx.fillText(l, P, 170 + i * 72));
 
   ctx.font = `500 28px ${sans}`; ctx.fillStyle = '#3A3D47';
-  const sub = viol ? `${viol} ${viol === 1 ? t('res.violation1') : t('res.violations')}` : `${issues} ${t('res.issues')}`;
+  const form = { one: '1', few: 'Few' };
+  const count = (key, n) => `${n} ${t(key + (form[new Intl.PluralRules(lang).select(n)] || ''))}`;
+  const sub = viol ? count('res.violations', viol) : count('res.issues', issues);
   ctx.fillText(sub, P, 290);
 
   let y = 340;

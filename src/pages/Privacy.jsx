@@ -54,7 +54,6 @@ export default function Privacy() {
     <main className="page privacy-page">
       <div className="wrap narrow">
         <header className="page-head">
-          <p className="kicker">{t('priv.kicker')}</p>
           <h1 className="h1">{t('privacy.h1')}</h1>
           <p className="muted mono small">{t('privacy.updated')}</p>
         </header>
