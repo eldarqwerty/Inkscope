@@ -1,0 +1,64 @@
+// End-to-end accuracy: sends fictional labelled contracts through the real /api/analyze code
+// with a real model and compares the report with the labels.
+// GEMINI_API_KEY=... node scripts/score-ai.mjs [number of contracts] [seed] [--misses]
+// Every contract is one model call, so mind the daily quota of the key.
+import { once } from 'node:events';
+import { categories, makeContracts, youth } from './make-contracts.mjs';
+
+process.env.VERCEL = '1'; // do not listen on the default port
+const show = process.argv.includes('--misses');
+const [total = 20, seed = 9001] = process.argv.slice(2).filter(a => /^\d+$/.test(a)).map(Number);
+const { default: app } = await import('../server/index.js');
+const server = app.listen(0, '127.0.0.1');
+await once(server, 'listening');
+
+// Take turns over the categories, so a small run still covers different contracts.
+const names = [...categories, ...youth];
+const pools = [...makeContracts(Math.ceil(total / names.length), seed, categories), ...makeContracts(Math.ceil(total / names.length), seed, youth)];
+const list = pools.sort((a, b) => a.id.slice(-4).localeCompare(b.id.slice(-4)) || a.category.localeCompare(b.category)).slice(0, total);
+
+const same = (flag, risk) => flag.quote && (risk.quote.includes(flag.quote) || flag.quote.includes(risk.quote));
+const sum = { contracts: 0, failed: 0, risks: 0, ai: 0, all: 0, flags: 0, right: 0, laws: 0, lawRight: 0, amounts: 0, amountRight: 0, ungrounded: 0 };
+const models = new Set();
+let consecutive = 0;
+for (const contract of list) {
+  const body = new FormData();
+  body.append('text', contract.text); body.append('lang', 'ru'); body.append('jurisdiction', 'KZ');
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/api/analyze`, { method: 'POST', body });
+  const report = await res.json();
+  if (!res.ok || report.engine === 'search') {
+    sum.failed++;
+    console.log(contract.id, 'no AI answer:', report.error || report.aiError);
+    if (++consecutive >= 3) { console.log('Stopped after three failures in a row.'); break; }
+    continue;
+  }
+  consecutive = 0;
+  sum.contracts++; models.add(report.model);
+  for (const risk of contract.risks) {
+    const hits = report.flags.filter(flag => same(flag, risk));
+    sum.risks++;
+    if (hits.some(flag => flag.source !== 'rule')) sum.ai++;
+    if (hits.length) sum.all++; else if (show) console.log(contract.id, 'missed', risk.type, '|', risk.quote);
+    if (hits.length && risk.lawRefIds?.length) { sum.laws++; if (hits.some(flag => risk.lawRefIds.includes(flag.lawRefId))) sum.lawRight++; else if (show) console.log(contract.id, 'law', risk.lawRefIds.join(), 'got', hits.map(f => f.lawRefId || '-').join()); }
+  }
+  for (const flag of report.flags) {
+    sum.flags++;
+    if (!flag.quote) sum.ungrounded++;
+    if (contract.risks.some(risk => same(flag, risk))) sum.right++; else if (show) console.log(contract.id, 'extra', flag.source || 'ai', flag.risk, flag.title, '|', flag.quote);
+  }
+  for (const [key, value] of Object.entries(contract.amounts || {})) {
+    sum.amounts++;
+    if (report.financialTerms[key]?.value === value) sum.amountRight++; else if (show) console.log(contract.id, 'amount', key, value, 'got', report.financialTerms[key]?.value);
+  }
+  await new Promise(resolve => setTimeout(resolve, 4000));
+}
+server.close();
+const percent = (a, b) => b ? `${a}/${b} = ${(100 * a / b).toFixed(1)}%` : 'no data';
+console.log(`\nContracts checked: ${sum.contracts}, no answer: ${sum.failed}, model: ${[...models].join()}
+Risks found by the AI alone:      ${percent(sum.ai, sum.risks)}
+Risks found by the AI with rules: ${percent(sum.all, sum.risks)}
+Marks that match a labelled risk: ${percent(sum.right, sum.flags)} (the rest may still be fair remarks)
+Expected law article cited:       ${percent(sum.lawRight, sum.laws)}
+Amounts read correctly:           ${percent(sum.amountRight, sum.amounts)}
+Marks without an exact quote:     ${sum.ungrounded}`);
+process.exit(0);

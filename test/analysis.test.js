@@ -72,7 +72,7 @@ test('follow-up requests work with pasted text and no prior analysis session', a
   await once(server, 'listening');
 
   const request = globalThis.fetch;
-  const answer = { answer: 'Three months.', quote: 'Срок составляет 3 месяца' };
+  const answer = { answer: 'Three months.', quote: 'Срок составляет 3 месяца', lawRefId: '' };
   const model = t.mock.method(globalThis, 'fetch', async () => Response.json({
     candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(answer) }] }, finishReason: 'STOP' }],
   }));

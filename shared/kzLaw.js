@@ -42,6 +42,26 @@ export const ACTS = {
     },
     short: { en: 'Microfinance Law', ru: 'Закон о МФО', kk: 'МҚҰ туралы заң' },
   },
+  CP: {
+    doc: 'Z100000274_',
+    name: { en: 'Law of Kazakhstan "On Consumer Protection"', ru: 'Закон РК «О защите прав потребителей»', kk: '«Тұтынушылардың құқықтарын қорғау туралы» ҚР Заңы' },
+    short: { en: 'Consumer Protection Law', ru: 'Закон о защите потребителей', kk: 'Тұтынушылар туралы заң' },
+  },
+  HO: {
+    doc: 'Z970000094_',
+    name: { en: 'Law of Kazakhstan "On Housing Relations"', ru: 'Закон РК «О жилищных отношениях»', kk: '«Тұрғын үй қатынастары туралы» ҚР Заңы' },
+    short: { en: 'Housing Law', ru: 'Закон о жилищных отношениях', kk: 'Тұрғын үй туралы заң' },
+  },
+  ED: {
+    doc: 'Z070000319_',
+    name: { en: 'Law of Kazakhstan "On Education"', ru: 'Закон РК «Об образовании»', kk: '«Білім туралы» ҚР Заңы' },
+    short: { en: 'Education Law', ru: 'Закон об образовании', kk: 'Білім туралы заң' },
+  },
+  PD: {
+    doc: 'Z1300000094',
+    name: { en: 'Law of Kazakhstan "On Personal Data and its Protection"', ru: 'Закон РК «О персональных данных и их защите»', kk: '«Дербес деректер және оларды қорғау туралы» ҚР Заңы' },
+    short: { en: 'Personal Data Law', ru: 'Закон о персональных данных', kk: 'Дербес деректер туралы заң' },
+  },
 };
 
 export const LAW_REFS = {
@@ -279,26 +299,24 @@ export const LAW_REFS = {
   },
 };
 
+// 'CP-8-1' is Article 8-1 of the act CP. Works for every article of the full law base too.
+function lawParts(refId) {
+  const [, act, article] = /^([A-Z]+)-(\d+(?:-\d+)*)$/.exec(refId || '') || [];
+  return act && Object.hasOwn(ACTS, act) ? { act, article } : null;
+}
+
 export function lawUrl(refId, lang = 'ru') {
-  const ref = LAW_REFS[refId];
-  if (!ref) return null;
-  const act = ACTS[ref.act];
+  const act = ACTS[lawParts(refId)?.act];
+  if (!act) return null;
   return `https://adilet.zan.kz/${lang === 'kk' ? 'kaz' : 'rus'}/docs/${act.doc}`;
 }
 
 export function lawLabel(refId, lang = 'en') {
-  const ref = LAW_REFS[refId];
+  const ref = lawParts(refId);
   if (!ref) return '';
   const act = ACTS[ref.act];
   const short = act.short[lang] || act.short.en;
   if (lang === 'kk') return `${short}, ${ref.article}-бап`;
   if (lang === 'ru') return `${short}, ст. ${ref.article}`;
   return `${short}, Art. ${ref.article}`;
-}
-
-// Compact list for the model prompt (English, ids only, no URLs).
-export function lawListForPrompt(ids = Object.keys(LAW_REFS)) {
-  return Object.entries(LAW_REFS).filter(([id]) => ids.includes(id))
-    .map(([id, r]) => `${id} | ${ACTS[r.act].name.en}, Article ${r.article} | ${r.rule.en}`)
-    .join('\n');
 }

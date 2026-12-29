@@ -12,9 +12,10 @@ import { fileURLToPath } from 'node:url';
 import express from 'express';
 import multer from 'multer';
 import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
-import { LAW_REFS, lawListForPrompt } from '../shared/kzLaw.js';
-import { retrieve, searchLaw, searchReport } from '../shared/lawSearch.js';
-import { checkoutConfig, paymentResult, startPayment } from './freedomPay.js';
+import { LAW_REFS } from '../shared/kzLaw.js';
+import { contractType, searchReport } from '../shared/lawSearch.js';
+import { addMissedRisks, findRisks } from '../shared/riskRules.js';
+import { lawDetails, lawsForPrompt, retrieveLaws, searchLaws } from './law/search.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -256,11 +257,6 @@ async function callModel(systemInstruction, parts, schema) {
   throw httpError(502, 'ai_failed', msg, detail);
 }
 
-// ---------- Payments (Freedom Pay, test mode) ----------
-app.get('/api/pay', (_req, res) => res.json(checkoutConfig()));
-app.post('/api/pay', aiRateLimit, startPayment);
-app.post('/api/pay/result', express.urlencoded({ extended: false, limit: '20kb' }), upload.none(), paymentResult);
-
 // Only the short description is sent for extraction. No Q&A session is created.
 app.post('/api/account', aiRateLimit, account);
 app.post('/api/lease', countUsage, aiRateLimit, async (req, res) => {
@@ -365,24 +361,25 @@ function textBlock(tag, value) {
   return { text: `<${tag}>${escaped}</${tag}>` };
 }
 
-function systemPrompt(lang, jurisdiction, lawIds) {
+function systemPrompt(lang, jurisdiction, laws) {
   const kz = jurisdiction === 'KZ';
   return `You are inkscope, a contract checker for young people in Kazakhstan signing their first rental, job or microloan contracts.
 ${contractPolicy}
 Except for quote, literal, replacement and suggestedClause, write every human-readable field in ${LANGS[lang] || 'English'}. Short sentences, no legal jargon, explain like to a smart 17-year-old.
 Keep enum values exactly as specified. "quote" must be copied verbatim from the contract in its original language.
 
-${kz ? `Jurisdiction: Republic of Kazakhstan. You may cite ONLY the following verified law references by id. Never invent article numbers.
+${kz ? `Jurisdiction: Republic of Kazakhstan. You may cite ONLY the following law references by id. Never invent article numbers.
+The list has the main rules for this kind of contract and articles that a search found for its clauses. Some found articles do not fit: cite an article only if its text is about the clause.
 If no listed article fits, set lawRefId to "" and lawStatus to "none".
 lawStatus meanings: "violates" = the clause contradicts a mandatory rule in the cited article; "below_default" = legal (the article allows the contract to differ) but worse for the user than the law's default; "unclear" = wording is vague so compliance cannot be confirmed.
 Be conservative: use "violates" only when the article text clearly forbids it.
 
 ALLOWED LAW REFERENCES (id | article | rule):
-${lawListForPrompt(lawIds)}` : `Jurisdiction: not Kazakhstan. Set every lawRefId to "" and lawStatus to "none". Do not cite specific laws.`}
+${lawsForPrompt(laws.ids, laws.hits)}` : `Jurisdiction: not Kazakhstan. Set every lawRefId to "" and lawStatus to "none". Do not cite specific laws.`}
 
 Tasks:
 1. summary: contractType (rent|job|loan|other), a short title, a one-sentence overview, parties, money (all amounts and fees), key dates, term and renewal. deadlineISO = YYYY-MM-DD of the most important upcoming deadline (opt-out, payment, notice) or "". deadlineLabel = what that deadline is, or "".
-2. flags: every clause that can cost the user money, freedom or rights: hidden fees, deposits, penalties, auto-renewal, one-sided changes, termination traps, unpaid overtime, salary delays, deductions, non-competes, data sharing, vague terms. Order from highest risk. For each: risk, a 3-7 word title, a 1-2 sentence explanation of the real-life consequence, the verbatim quote, lawRefId and lawStatus, and whatToSay: a polite 2-3 sentence message the user can send to the other side to fix it.
+2. flags: every clause that can cost the user money, freedom or rights: hidden fees, deposits, penalties, auto-renewal, one-sided changes, termination traps, unpaid overtime, salary delays, deductions, non-competes, data sharing, vague terms. Go through the contract clause by clause and do not stop at the first few: one flag for every risky clause, and no flag for a clause that is fair. Order from highest risk. For each: risk, a 3-7 word title, a 1-2 sentence explanation of the real-life consequence, the verbatim quote, lawRefId and lawStatus, and whatToSay: a polite 2-3 sentence message the user can send to the other side to fix it.
 3. missing: up to 4 protections (empty array if none) that should be in this kind of contract but are absent (e.g. deposit return deadline, inventory list, salary date, effective annual rate). For each: title, why (1 sentence), a short suggestedClause in the original contract language, lawRefId or "".
 4. For each flag, replacement is proposed contract wording in the ORIGINAL contract language for exactly the excerpt in quote. Keep unrelated rights and duties unchanged. Use empty string when there is no specific excerpt, or a safe replacement needs additional facts. Never invent an agreed number or deadline.
 5. financialTerms: return [] unless there are unambiguous explicit KZT terms. Each key at most once. Include a verbatim quote with the clause number, currency, period and calculation basis. literal is ONLY the exact digits with their original separators, no currency or percent sign. Do not calculate. Omit missing, conflicting, conditional, approximate or foreign-currency terms. Never assume zero.
@@ -441,6 +438,29 @@ function sanitizeAnalysis(raw, jurisdiction, lawIds = LAW_IDS) {
   };
 }
 
+// Two clauses can cite the same article but different paragraphs of it, so each has its own text.
+const withLaw = (items, lang) => items.map(item => {
+  const law = lawDetails([{ id: item.lawRefId, clause: item.quote || item.title }], lang)[item.lawRefId];
+  return law ? { ...item, law } : item;
+});
+
+// The model is down or out of quota: fixed rules first, then clauses next to related articles.
+function reportWithoutAi(text, lang) {
+  const base = searchReport(text, lang);
+  if (!base && !findRisks(text).length) return null;
+  const report = base || {
+    summary: { contractType: 'other', title: '', overview: NO_AI[lang], parties: '', money: '', dates: '', term: '', deadlineISO: '', deadlineLabel: '' }, missing: [],
+  };
+  const flags = addMissedRisks(text, [], lang);
+  const analysis = { ...report, flags: withLaw(flags.length ? flags : report.flags, lang) };
+  return { ...analysis, financialTerms: contractTerms(analysis.summary.contractType, [], text) };
+}
+const NO_AI = {
+  ru: 'ИИ сейчас не ответил. Ниже пункты, которые нашли постоянные правила. Они видят не всё.',
+  en: 'The AI did not answer. Below are the clauses found by fixed rules. They do not see everything.',
+  kk: 'ЖИ қазір жауап бермеді. Төменде тұрақты ережелер тапқан тармақтар. Олар бәрін көрмейді.',
+};
+
 function fileParts(files) {
   if (files.reduce((total, file) => total + file.size, 0) > 20 * 1024 * 1024) {
     throw httpError(413, 'file_too_large');
@@ -472,30 +492,28 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     }
 
     const source = files.length ? '' : text;
-    // RAG: search the law base for every clause and give the model only the articles found.
-    // Photos have no text to search with, so the model then sees the whole base.
-    const law = source && jurisdiction === 'KZ' ? retrieve(source) : null;
-    const lawIds = law?.ids.length ? law.ids : LAW_IDS;
-
+    // Photos and PDFs have no text to search with, so they use the hand-checked base only.
+    const laws = source && jurisdiction === 'KZ' ? retrieveLaws(source) : { ids: LAW_IDS, hits: [] };
     let raw;
     try {
-      raw = await callModel(systemPrompt(lang, jurisdiction, lawIds), parts, ANALYSIS_SCHEMA);
+      raw = await callModel(systemPrompt(lang, jurisdiction, laws), parts, ANALYSIS_SCHEMA);
     } catch (err) {
-      // The search works without the model, so a busy or missing model still gives a report.
-      const report = law && searchReport(source, lang);
+      const report = source && jurisdiction === 'KZ' && err.code !== 'rate_limited' ? reportWithoutAi(source, lang) : null;
       if (!report) throw err;
-      console.warn('[inkscope] model failed, search report used:', err?.code || '');
-      report.financialTerms = contractTerms(report.summary.contractType, [], source);
-      return res.json({ ...report, jurisdiction, lang, model: '', engine: 'search' });
+      console.warn('[inkscope] report without AI:', err?.code || '');
+      return res.json({ ...report, jurisdiction, lang, engine: 'search', aiError: err?.code || '', model: '' });
     }
     if (raw?.isContract !== true) throw httpError(422, 'unreadable');
-    const analysis = sanitizeAnalysis(raw, jurisdiction, lawIds);
+    const analysis = sanitizeAnalysis(raw, jurisdiction, laws.ids);
     if (source) analysis.flags = groundFlags(source, analysis.flags);
+    if (source && jurisdiction === 'KZ') analysis.flags = addMissedRisks(source, analysis.flags, lang);
+    analysis.flags = withLaw(analysis.flags, lang);
+    analysis.missing = withLaw(analysis.missing, lang);
     analysis.financialTerms = contractTerms(analysis.summary.contractType, raw.financialTerms, source);
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    res.json({ ...analysis, jurisdiction, lang, model: usedModel.get(raw) || '', ...(law && { lawSearch: { found: lawIds.length, total: LAW_IDS.length } }) });
+    res.json({ ...analysis, jurisdiction, lang, model: usedModel.get(raw) || '' });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
@@ -508,7 +526,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
 // ---------- Ask this contract ----------
 const QA_SCHEMA = {
   type: Type.OBJECT,
-  required: ['answer', 'quote'],
+  required: ['answer', 'quote', 'lawRefId'],
   properties: { answer: { type: Type.STRING }, quote: { type: Type.STRING }, lawRefId: { type: Type.STRING } },
 };
 
@@ -525,19 +543,16 @@ app.post('/api/ask', countUsage, aiRateLimit, upload.array('files', 8), async (r
     }
     parts.push(textBlock('question', question));
 
-    // RAG: the articles closest to the question, limited to the kind of contract when it is known.
-    const type = contractText ? retrieve(contractText).type : 'other';
-    const lawIds = searchLaw(question, { topic: type === 'other' ? undefined : type, limit: 4 }).map(hit => hit.id);
-    const lawNote = lawIds.length ? `
-Kazakhstan law articles found for this question (id | article | rule):
-${lawListForPrompt(lawIds)}
-If one of them answers the question, mention its rule in the answer and set lawRefId to its id. Otherwise set lawRefId to "". Never cite any other article.` : '';
+    const kz = req.body?.jurisdiction !== 'OTHER';
+    const hits = kz ? searchLaws(question, { type: contractText ? contractType(contractText) : 'other', limit: 6 }).map(({ id, passage }) => ({ id, passages: [passage] })) : [];
     const sys = `${contractPolicy}
-Answer only the contract question inside <question>, in ${LANGS[lang]}. Use only what the contract says${lawIds.length ? ' and the articles listed below' : ''}, in 2-4 plain sentences. If the contract does not say, answer that clearly. Put the most relevant verbatim quote in "quote", or "" if none. Information, not legal advice.${lawNote}`;
-    const answer = await callModel(sys, parts, QA_SCHEMA);
-    if ('lawRefId' in answer && !lawIds.includes(answer.lawRefId)) delete answer.lawRefId;
+Answer only the contract question inside <question>, in ${LANGS[lang]}. Use only what the contract says, in 2-4 plain sentences. If the contract does not say, answer that clearly. Put the most relevant verbatim quote in "quote", or "" if none. Information, not legal advice.
+${hits.length ? `A search in the laws of Kazakhstan found the articles below. If one of them directly answers the question, add one sentence on what it says, clearly separate from what the contract says, and put its id in lawRefId. Otherwise set lawRefId to "". Never name another article.
+${lawsForPrompt(hits.map(hit => hit.id), hits)}` : 'Set lawRefId to "". Do not cite laws.'}`;
+    const { answer, quote, lawRefId } = await callModel(sys, parts, QA_SCHEMA);
+    const cited = hits.some(hit => hit.id === lawRefId) ? lawRefId : '';
     await req.record?.();
-    res.json(answer);
+    res.json({ answer, quote, lawRefId: cited, law: lawDetails([{ id: cited, clause: question }], lang)[cited] });
   } catch (err) {
     res.status(err.status || 500).json({ error: err.code || 'qa_failed' });
   } finally {

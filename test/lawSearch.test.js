@@ -1,10 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { once } from 'node:events';
-import { LAW_REFS } from '../shared/kzLaw.js';
 import { contractType, retrieve, searchLaw, searchReport } from '../shared/lawSearch.js';
 import { SAMPLE_ORDER, sampleAnalysis } from '../src/samples.js';
-import { sign } from '../server/freedomPay.js';
+import { ACTS, LAW_REFS, lawLabel } from '../shared/kzLaw.js';
+import { addMissedRisks, findRisks, RISK_IDS, RULE_LAWS } from '../shared/riskRules.js';
+import { RISK_COPY } from '../shared/riskCopy.js';
+import { lawDetails, retrieveLaws, searchLaws } from '../server/law/search.js';
 
 test('law search finds the cited article for the prepared reports in three languages', () => {
   let total = 0, found = 0;
@@ -54,7 +57,61 @@ test('a report without AI quotes the contract exactly and never claims a violati
   assert.equal(searchReport('Рецепт борща: свёкла, капуста, картофель и немного терпения.', 'ru'), null);
 });
 
-test('API falls back to law search, and test payments check the signature', async t => {
+test('full law base: every article that the app can cite exists in the official texts', () => {
+  const { laws, editions } = JSON.parse(readFileSync(new URL('../server/law/laws.json', import.meta.url), 'utf8'));
+  const ids = new Set(laws.map(law => `${law.act}-${law.n}`));
+  assert.equal(ids.size, laws.length);
+  for (const id of [...Object.keys(LAW_REFS), ...RULE_LAWS]) assert.ok(ids.has(id), id);
+  assert.deepEqual(Object.keys(editions).sort(), Object.keys(ACTS).sort());
+  assert.equal(lawLabel('CP-8-1', 'ru').endsWith('ст. 8-1'), true);
+  assert.equal(lawLabel('XX-1', 'ru'), '');
+});
+
+test('full law search answers everyday questions', () => {
+  const sets = JSON.parse(readFileSync(new URL('../evaluation/law-questions.json', import.meta.url), 'utf8'));
+  // The floors are the measured results. "test" was never used to tune the search.
+  for (const [name, floor] of [['tune', 0.9], ['tune2', 0.9], ['test', 0.55]]) {
+    const found = sets[name].filter(([type, question, answers]) => searchLaws(question, { type, limit: 5 }).some(hit => answers.includes(hit.id))).length;
+    assert.ok(found / sets[name].length >= floor, `${name}: ${found} of ${sets[name].length}`);
+  }
+  assert.deepEqual(searchLaws('xyzzy'), []);
+});
+
+test('retrieval always keeps the hand-checked rules and adds full articles', () => {
+  const { type, ids, hits } = retrieveLaws(sampleAnalysis('rent', 'ru').sourceText);
+  assert.equal(type, 'rent');
+  for (const [id, ref] of Object.entries(LAW_REFS)) if (ref.topic === 'rent') assert.ok(ids.includes(id), id);
+  assert.ok(hits.length > 5 && ids.length <= 50);
+  const { ids: gym } = retrieveLaws('Договор оказания услуг фитнес-клуба.\n1. Клиент оплачивает абонемент 90 000 тенге. Деньги за услуги не возвращаются при расторжении договора.\n2. Клуб не отвечает за вред здоровью Клиента.');
+  assert.ok(gym.includes('CP-8-1'));
+  const { 'CP-8-1': law } = lawDetails([{ id: 'CP-8-1', clause: 'Клуб не отвечает за вред здоровью Клиента' }, { id: 'LC-36' }], 'ru');
+  assert.match(law.text, /причинения вреда жизни, здоровью/);
+});
+
+test('fixed rules: held-out clauses, exact quotes, texts in three languages', () => {
+  const read = name => JSON.parse(readFileSync(new URL(`../evaluation/${name}.json`, import.meta.url), 'utf8')).clauses;
+  for (const [name, floor] of [['clauses', 1], ['clauses-heldout', 0.9], ['clauses-formal', 1]]) {
+    const list = read(name), risky = list.filter(([, , risk]) => risk);
+    for (const [type, clause, risk] of list) if (!risk) assert.deepEqual(findRisks(clause, type), [], clause);
+    const found = risky.filter(([type, clause]) => findRisks(clause, type).length).length;
+    assert.ok(found / risky.length >= floor, `${name}: ${found} of ${risky.length}`);
+  }
+  for (const id of RISK_IDS) for (const lang of ['ru', 'kk', 'en']) assert.equal(RISK_COPY[id]?.[lang]?.length, 2, `${id} ${lang}`);
+});
+
+test('a risk that the model missed is added, and one that it marked is not repeated', () => {
+  const text = 'Договор микрокредита.\n1. МФО выдаёт Заёмщику микрокредит 150 000 тенге.\n2. За рассмотрение заявки МФО удерживает сервисный сбор 4 500 тенге.\n3. Пеня составляет 2% от просроченного платежа за каждый день.';
+  const flag = { risk: 'low', title: 'Пеня', explanation: '', quote: 'Пеня составляет 2% от просроченного платежа за каждый день.', lawRefId: 'MF-6', lawStatus: 'violates' };
+  const flags = addMissedRisks(text, [flag], 'ru');
+  assert.equal(flags.length, 2);
+  assert.equal(flags[0].lawRefId, 'MF-7');
+  assert.ok(text.includes(flags[0].quote));
+  assert.equal(flags[1], flag);
+  // The microfinance law does not apply to a loan between people.
+  assert.equal(findRisks('Заёмщик уплачивает пеню 2% от суммы займа за каждый день просрочки.', 'loan')[0].law, 'CCS-725-1');
+});
+
+test('API answers with rules and law search when the model is unavailable', async t => {
   process.env.VERCEL = '1';
   delete process.env.GEMINI_API_KEY;
   delete process.env.ALEM_API_KEY;
@@ -62,33 +119,21 @@ test('API falls back to law search, and test payments check the signature', asyn
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
-  const base = `http://127.0.0.1:${server.address().port}`;
   const analyze = text => {
     const body = new FormData();
     body.append('text', text); body.append('lang', 'ru');
-    return fetch(`${base}/api/analyze`, { method: 'POST', body });
+    return fetch(`http://127.0.0.1:${server.address().port}/api/analyze`, { method: 'POST', body });
   };
   const res = await analyze(sampleAnalysis('rent', 'ru').sourceText);
   assert.equal(res.status, 200);
   const report = await res.json();
   assert.equal(report.engine, 'search');
   assert.equal(report.financialTerms.rent.value, 220000);
+  assert.ok(report.flags.some(flag => flag.lawRefId === 'CCS-546'));
+  // Two clauses under one article show different paragraphs of it.
+  const gym = await (await analyze('Договор оказания услуг.\n1. При отказе Клиента от занятий оплата не возвращается.\n2. Клуб не отвечает за вред здоровью Клиента.')).json();
+  assert.deepEqual(gym.flags.map(flag => flag.lawRefId), ['CP-8-1', 'CP-8-1']);
+  assert.match(gym.flags[0].law.text, /не возвращать уплаченную/);
+  assert.match(gym.flags[1].law.text, /вреда жизни, здоровью/);
   assert.equal((await analyze('Рецепт борща: свёкла, капуста, картофель и немного терпения.')).status, 503);
-
-  const pay = plan => fetch(`${base}/api/pay`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan, lang: 'ru' }) });
-  assert.equal((await pay('pro')).status, 503);
-  process.env.FREEDOMPAY_MERCHANT_ID = 'test';
-  process.env.FREEDOMPAY_SECRET_KEY = 'fixture';
-  t.after(() => { delete process.env.FREEDOMPAY_MERCHANT_ID; delete process.env.FREEDOMPAY_SECRET_KEY; });
-  assert.equal((await pay('free')).status, 400);
-  const { fields } = await (await pay('pro')).json();
-  assert.equal(fields.pg_testing_mode, '1');
-  assert.equal(fields.pg_sig, sign('payment.php', fields, 'fixture'));
-
-  const result = async data => (await fetch(`${base}/api/pay/result`, { method: 'POST', body: new URLSearchParams(data) })).text();
-  const paid = { pg_order_id: fields.pg_order_id, pg_amount: '1990', pg_currency: 'KZT', pg_result: '1', pg_salt: 'x' };
-  assert.match(await result({ ...paid, pg_sig: sign('result', paid, 'fixture') }), /<pg_status>ok</);
-  assert.match(await result({ ...paid, pg_sig: 'wrong' }), /<pg_status>error</);
-  const cheap = { ...paid, pg_amount: '1' };
-  assert.match(await result({ ...cheap, pg_sig: sign('result', cheap, 'fixture') }), /<pg_status>error</);
 });

@@ -45,12 +45,16 @@ function segmentText(text, flags) {
 }
 
 function Verdict({ a }) {
-  const { t } = useI18n();
+  const { lang, t } = useI18n();
+  // 1 пункт, 2 пункта, 5 пунктов.
+  const form = { one: '1', few: 'Few' };
+  const count = (key, n) => t(key + (form[new Intl.PluralRules(lang).select(n)] || ''));
   const counts = { high: 0, medium: 0, low: 0 };
   a.flags.forEach(f => { counts[f.risk] += 1; });
   const viol = a.flags.filter(f => f.lawStatus === 'violates').length;
-  const issues = a.flags.length + (a.missing?.length || 0);
-  const level = counts.high ? 'high' : issues ? 'medium' : 'low';
+  const issues = a.flags.length;
+  const gaps = a.missing?.length || 0;
+  const level = counts.high ? 'high' : issues || gaps ? 'medium' : 'low';
   const total = a.flags.length || 1;
   return (
     <section className={`verdict is-${level}`}>
@@ -64,12 +68,12 @@ function Verdict({ a }) {
         {viol > 0 ? (
           <>
             <span className="verdict-num">{viol}</span>
-            <span className="verdict-numlabel">{viol === 1 ? t('res.violation1') : t('res.violations')}</span>
+            <span className="verdict-numlabel">{count('res.violations', viol)}</span>
           </>
         ) : (
           <>
             <span className="verdict-num">{issues}</span>
-            <span className="verdict-numlabel">{issues ? t('res.issues') : t('res.noIssues')}</span>
+            <span className="verdict-numlabel">{issues ? count('res.issues', issues) : t('res.noIssues')}</span>
           </>
         )}
         <div className="meter" aria-hidden="true">
@@ -135,7 +139,7 @@ function FlagCard({ f, i, selected, matched, found, onJump, copied, copy }) {
       {f.lawRefId && (
         <div className="flag-law">
           <span className="flag-sublabel">{t('res.law')}</span>
-          <LawChip id={f.lawRefId} status={f.lawStatus} showRule />
+          <LawChip id={f.lawRefId} law={f.law} status={f.lawStatus} showRule />
         </div>
       )}
       {f.whatToSay && (
@@ -168,7 +172,7 @@ function Missing({ a }) {
               {m.suggestedClause && (
                 <p className="missing-clause"><span className="flag-sublabel">{t('res.suggest')}</span>«{m.suggestedClause}»</p>
               )}
-              {m.lawRefId && <LawChip id={m.lawRefId} />}
+              {m.lawRefId && <LawChip id={m.lawRefId} law={m.law} />}
             </div>
           </div>
         ))}
@@ -190,8 +194,8 @@ function Ask({ a, attachments }) {
     setMsgs(m => [...m, { role: 'user', text }]);
     setBusy(true);
     try {
-      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText, files: attachments });
-      setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote, law: res.lawRefId }]);
+      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText, files: attachments, jurisdiction: a.jurisdiction });
+      setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote, lawId: res.lawRefId, law: res.law }]);
     } catch (e) {
       const offline = ['network', 'ai_not_configured', 'ai_key_invalid', 'static'].includes(e.code);
       const key = `err.${e.code}`;
@@ -215,7 +219,7 @@ function Ask({ a, attachments }) {
             <div key={i} className={`msg msg-${m.role} ${m.error ? 'is-error' : ''}`}>
               <p>{m.text}</p>
               {m.quote && <blockquote><mark className="hl hl-low">{m.quote}</mark></blockquote>}
-              {m.law && <LawChip id={m.law} />}
+              {m.lawId && <LawChip id={m.lawId} law={m.law} />}
             </div>
           ))}
           {busy && <div className="msg msg-bot is-typing"><span /><span /><span /></div>}
@@ -291,7 +295,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
       {a.sampleId && <p className="note-sample">{t('res.sampleNote')}</p>}
 
-      {a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем результат поиска по базе законов.', 'The AI did not answer. These are the results of a search in the law base.', 'ЖИ жауап бермеді. Заң базасынан іздеу нәтижесі көрсетілген.')}</p>}
+      {a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем то, что нашли правила и поиск по законам.', 'The AI did not answer. These are the results of fixed rules and a law search.', 'ЖИ жауап бермеді. Ережелер мен заң іздеуінің нәтижесі көрсетілген.')}</p>}
 
       <Verdict a={a} />
       <Review key={a.sampleId ? a.sampleId + a.lang : "report"} analysis={a} />
@@ -308,7 +312,6 @@ export default function Results({ analysis: a, onBack, attachments }) {
               <span>{t('res.evidence')}</span>
             </div>
           )}
-          {a.lawSearch && <p className="muted small">{labels('', `Поиск по базе законов: подошло статей ${a.lawSearch.found} из ${a.lawSearch.total}`, `Law base search: ${a.lawSearch.found} of ${a.lawSearch.total} articles matched`, `Заң базасынан іздеу: ${a.lawSearch.total} баптың ${a.lawSearch.found} сәйкес келді`)}</p>}
           <div className="flags">
             {a.flags.map((f, i) => (
               <FlagCard key={i} selected={selected === i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />

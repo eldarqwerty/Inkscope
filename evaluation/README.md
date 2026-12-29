@@ -30,6 +30,26 @@ Run `python3 scripts/score-students.py private/student-pilot.csv`. Use 0 or 1 fo
 
 Collect full official article extracts in UTF-8 text files named by reference ID, for example `LC-68.txt`. Keep one folder per review date. Run `node scripts/compare-laws.mjs reviewed-folder candidate-folder`. The script ignores whitespace changes and flags differences or missing extracts with source links and a nonzero exit status. It requires both snapshots and cannot detect a new article outside the curated list. Have the reviewer check effective dates before updating the rules.
 
+## Law search and fixed rules
+
+`node scripts/score-law-search.mjs` asks everyday questions and checks whether the right article is among the first results. `node scripts/score-rules.mjs` checks the fixed risk rules. Neither needs a key. Add `--misses` to see the errors.
+
+Results on 29 December 2026:
+
+| Check | Result |
+| --- | --- |
+| Law search, 30 questions not used for tuning | right article in the first five for 18, in the first ten for 20 |
+| Law search, 50 questions used for tuning | in the first five for 48 |
+| Rules, 34 risky clauses in formal wording, first run | 25 found (74%), no false marks on 21 fair clauses |
+| The same clauses after the rules were corrected | 34 found |
+| Rules on template contracts | all planted risks found, because the rules were tuned on the same templates |
+
+Only the first and third rows say something about new contracts. The author of the rules wrote the questions, clauses and labels, and no lawyer has reviewed them.
+
+`GEMINI_API_KEY=... node scripts/score-ai.mjs 50` sends labelled fictional contracts through the full check with the real model. It has not been run yet.
+
+Run `node scripts/build-law-base.mjs` to download the acts again and rebuild `server/law/laws.json`. The file stores the date of each edition. The texts come from adilet.zan.kz.
+
 ## Synthetic contracts
 
 Run `node scripts/make-contracts.mjs` for 10,000 fictional Russian-language contracts, 1,000 in each of ten categories: housing and commercial leases, sales of homes, cars and goods, employment, microloans, private loans, services and works. The output goes to `evaluation/contracts/`, which stays out of Git. The same seed always gives the same files.
