@@ -1,15 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import HeroDoc from '../components/HeroDoc.jsx';
 import SplitReveal from '../components/SplitReveal.jsx';
-import Reveal from '../components/Reveal.jsx';
-import CountUp from '../components/CountUp.jsx';
 import { isHolidaySeason } from '../lib/season.js';
 import CheckedOn from '../components/CheckedOn.jsx';
-import LawChip from '../components/LawChip.jsx';
 import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { gsap, reducedMotion } from '../lib/motion.js';
 import { warmUp } from '../lib/api.js';
+import { sampleAnalysis } from '../samples.js';
 import { ACTS, LAW_COUNTS, LAW_REFS, LAW_BASE_CHECKED_ON, lawLabel, lawUrl } from '../../shared/kzLaw.js';
 
 function Arrow() {
@@ -52,70 +50,81 @@ function Hero() {
   );
 }
 
+/** Keeps a sum such as 4 500 ₸ on one line. */
+const whole = text => text.replace(/(\d) (?=\d{3}|₸)/g, '$1\u00a0');
+
+/** Contract text with the yellow marker, drawn once when it comes into view. */
+function Marked({ children }) {
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    if (reducedMotion()) return;
+    const ctx = gsap.context(() => {
+      gsap.from(ref.current, {
+        backgroundSize: '0% 78%', duration: 1, ease: 'power2.inOut',
+        scrollTrigger: { trigger: ref.current, start: 'top 82%', once: true },
+      });
+    });
+    return () => ctx.revert();
+  }, []);
+  return <mark className="marked" ref={ref}>{children}</mark>;
+}
+
+// Clauses of the sample contracts. The sums are the ones their reports show.
+const TRAPS = [{ id: 'rent', flag: 1 }, { id: 'job', flag: 1 }, { id: 'loan', flag: 1 }];
+
 function Traps() {
   const { t, lang } = useI18n();
-  const items = [
-    { k: 'rent', law: 'CCS-552', n: '01' },
-    { k: 'job', law: 'LC-36', n: '02' },
-    { k: 'loan', law: 'MF-7', n: '03' },
-  ];
   return (
     <section className="section traps" id="problem">
       <div className="wrap">
-        <div className="section-head">
-          <p className="kicker">{t('traps.kicker')}</p>
-          <SplitReveal className="h2">{t('traps.h2')}</SplitReveal>
-          <p className="lead">{t('traps.sub')}</p>
+        <h2 className="h2">{t('traps.h2')}</h2>
+        <p className="lead traps-lead">{t('traps.sub')}</p>
+        <div className="trap-rows">
+          {TRAPS.map(({ id, flag }) => {
+            const { title, quote } = sampleAnalysis(id, lang).flags[flag];
+            return (
+              <article className="trap" key={id}>
+                <div>
+                  <p className="trap-type">{t(`traps.${id}.tag`)}</p>
+                  <h3 className="h3"><Link to={`/scan?sample=${id}`}>{title}</Link></h3>
+                </div>
+                <p className="trap-quote"><Marked>{quote}</Marked></p>
+                <div>
+                  <p className="trap-sum">{t(`traps.${id}.sum`)}</p>
+                  <p className="trap-note">{whole(t(`traps.${id}.note`))}</p>
+                </div>
+              </article>
+            );
+          })}
         </div>
-        <Reveal className="trap-grid">
-          {items.map(it => (
-            <article className="trap" key={it.k} data-reveal>
-              <div className="trap-top">
-                <span className="tag">{t(`traps.${it.k}.tag`)}</span>
-                <span className="trap-n mono">{it.n}</span>
-              </div>
-              <h3 className="h3"><span className="marker-under">{t(`traps.${it.k}.h`)}</span></h3>
-              <p>{t(`traps.${it.k}.p`)}</p>
-              <LawChip id={it.law} />
-              <Link to={`/scan?sample=${it.k}`} className="trap-open" aria-label={`${t('samples.open')}: ${t(`sample.${it.k}`)}`}>{t('samples.open')} <Arrow /></Link>
-            </article>
-          ))}
-        </Reveal>
       </div>
     </section>
   );
 }
 
+/** One clause on its way through the check: the photo, the finding, the message to send. */
 function How() {
   const { t, lang } = useI18n();
-  const ref = useRef(null);
-  useLayoutEffect(() => {
-    if (reducedMotion()) return;
-    const ctx = gsap.context(() => {
-      gsap.fromTo('.how-rail-fill', { scaleX: 0 }, {
-        scaleX: 1, ease: 'none',
-        scrollTrigger: { trigger: '.how-steps', start: 'top 75%', end: 'bottom 55%', scrub: true },
-      });
-    }, ref);
-    return () => ctx.revert();
-  }, []);
+  const { sourceText, flags } = sampleAnalysis('loan', lang);
+  const flag = flags[0];
+  const shows = [
+    <div className="how-photo"><div className="how-sheet"><b>{sourceText.split('\n')[0]}</b><i /><i /><i /><i /><i /></div></div>,
+    <div className="how-clause"><p><Marked>{whole(flag.quote)}</Marked></p><b>{lawLabel(flag.lawRefId, lang)}</b></div>,
+    <div className="how-message"><p>{whole(flag.whatToSay)}</p></div>,
+  ];
   return (
-    <section className="section how" id="how" ref={ref}>
+    <section className="section how" id="how">
       <div className="wrap">
-        <div className="section-head">
-          <p className="kicker">{t('how.kicker')}</p>
-          <SplitReveal className="h2">{t('how.h2')}</SplitReveal>
-        </div>
-        <div className="how-rail" aria-hidden="true"><span className="how-rail-fill" /></div>
-        <Reveal className="how-steps">
-          {[1, 2, 3].map(i => (
-            <div className="how-step" key={i} data-reveal>
-              <span className="how-n mono">0{i}</span>
-              <h3 className="h3">{t(`how.${i}.h`)}</h3>
-              <p>{t(`how.${i}.p`)}</p>
-            </div>
+        <h2 className="h2">{t('how.h2')}</h2>
+        <ol className="how-steps">
+          {shows.map((show, i) => (
+            <li className="how-step" key={i}>
+              <div className="how-show">{show}</div>
+              <h3 className="h3">{i + 1}. {t(`how.${i + 1}.h`)}</h3>
+              <p>{t(`how.${i + 1}.p`)}</p>
+            </li>
           ))}
-        </Reveal>
+        </ol>
       </div>
     </section>
   );
@@ -123,43 +132,32 @@ function How() {
 
 function LawBase() {
   const { t, lang } = useI18n();
-  const ids = Object.keys(LAW_REFS);
-  // Each chip opens the full act on the official site. The second copy only exists for the endless loop.
-  const makeRow = copy => ids.map(id => (
-    <a
-      className="lb-item" key={`${copy}-${id}`}
-      href={lawUrl(id, lang)} target="_blank" rel="noreferrer"
-      aria-hidden={copy ? true : undefined} tabIndex={copy ? -1 : undefined}
-    >
-      <span className="mono">{lawLabel(id, lang)}</span>
-      {LAW_REFS[id].title[lang] || LAW_REFS[id].title.en}
-      <svg className="lb-ext" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 2.5h6v6M9.5 2.5 2.5 9.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
-    </a>
-  ));
+  const rows = [LAW_COUNTS.stored, LAW_COUNTS.searched, LAW_COUNTS.explained, 0];
   return (
     <section className="section lawbase" id="law">
       <div className="wrap lawbase-grid">
         <div>
-          <p className="kicker kicker-light">{t('law.kicker')}</p>
-          <SplitReveal className="h2 h2-light">
-            {t('law.h2a')} <em>{t('law.h2b')}</em>
-          </SplitReveal>
-          <p className="lead lead-light">{t('law.p')}</p>
-          <p className="lb-note">{t('law.note')}</p>
-          <p className="lb-acts mono">
-            {Object.values(ACTS).map(a => a.name[lang] || a.name.en).join(' · ')}
-          </p>
+          <h2 className="h2">{t('law.h2a')} {t('law.h2b')}</h2>
+          <p className="lead">{t('law.short')}</p>
         </div>
-        <Reveal className="lb-stats">
-          {['acts', 'stored', 'searched', 'explained'].map((key, i) => (
-            <div className="lb-stat" data-reveal key={key}><CountUp to={LAW_COUNTS[key]} className="lb-num" /><span>{t(`law.stat${i + 1}`)}</span></div>
+        <dl className="lb-rows">
+          {rows.map((n, i) => (
+            <div key={i}><dt>{t(`law.row${i + 1}`)}</dt><dd>{n.toLocaleString('ru-RU')}</dd></div>
           ))}
-        </Reveal>
+        </dl>
+        <details className="lb-more">
+          <summary>{t('law.more')}</summary>
+          <p>{t('law.p')}</p>
+          <p>{t('law.note')}</p>
+          <p>{Object.values(ACTS).map(a => a.name[lang] || a.name.en).join(', ')}.</p>
+          <ul>
+            {Object.keys(LAW_REFS).map(id => (
+              <li key={id}><a className="src-link" href={lawUrl(id, lang)} target="_blank" rel="noreferrer">{lawLabel(id, lang)}</a> {LAW_REFS[id].title[lang] || LAW_REFS[id].title.en}</li>
+            ))}
+          </ul>
+          <p><CheckedOn />, {LAW_BASE_CHECKED_ON}</p>
+        </details>
       </div>
-      <div className="marquee" aria-label={t('law.kicker')}>
-        <div className="marquee-track">{makeRow(0)}{makeRow(1)}</div>
-      </div>
-      <p className="wrap lb-checked mono"><CheckedOn /> · {LAW_BASE_CHECKED_ON}</p>
     </section>
   );
 }
@@ -170,18 +168,12 @@ function Privacy() {
     <section className="section privacy-block">
       <div className="wrap privacy-grid">
         <div>
-          <p className="kicker">{t('priv.kicker')}</p>
-          <SplitReveal className="h2">{t('priv.h2')}</SplitReveal>
+          <h2 className="h2">{t('priv.h2')}</h2>
           <Link to="/privacy" className="textlink">{t('priv.more')} <Arrow /></Link>
         </div>
-        <Reveal as="ul" className="privacy-list">
-          {[1, 2, 3, 4].map(i => (
-            <li key={i} data-reveal>
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10.5 4 4 8-9" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-              {t(`priv.${i}`)}
-            </li>
-          ))}
-        </Reveal>
+        <ul className="privacy-list">
+          {[1, 2, 3, 4].map(i => <li key={i}>{t(`priv.${i}`)}</li>)}
+        </ul>
       </div>
     </section>
   );
@@ -194,7 +186,7 @@ function Faq() {
     <section className="section faq">
       <div className="wrap faq-grid">
         <div className="faq-side">
-          <SplitReveal className="h2">{t('faq.h2')}</SplitReveal>
+          <h2 className="h2">{t('faq.h2')}</h2>
           <p className="faq-lead">{t('faq.side')}</p>
           <Link to="/scan?sample=rent" className="textlink">{t('faq.sample')} <Arrow /></Link>
           {isHolidaySeason() && (
@@ -234,7 +226,7 @@ function FinalCta() {
     <section className="final">
       <div className="wrap final-inner">
         <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
-        <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
+        <Link to="/scan" className="btn btn-ink btn-lg">{t('hero.cta')} <Arrow /></Link>
       </div>
     </section>
   );
