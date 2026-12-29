@@ -110,3 +110,33 @@ test('typographic variants map to original source characters without changing am
   assert.equal(flags[2].quote, '');
   assert.equal(flags[2].lawStatus, 'unclear');
 });
+
+test('first findings are sent before the model answers', async t => {
+  process.env.VERCEL = '1';
+  process.env.GEMINI_API_KEY = 'test-only';
+  process.env.GEMINI_MODEL = 'gemini-test';
+  const { default: app } = await import('../server/index.js');
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const request = globalThis.fetch;
+  let answer;
+  const asked = new Promise(resolve => { answer = resolve; });
+  t.mock.method(globalThis, 'fetch', async () => {
+    await asked;
+    return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ isContract: true, summary: { overview: 'Тест', contractType: 'loan' }, flags: [], missing: [], financialTerms: [] }) }] }, finishReason: 'STOP' }] });
+  });
+  const body = new FormData();
+  body.append('text', 'Договор микрокредита.\n1. МФО и Заёмщик заключили договор.\n2. За выдачу взимается комиссия 5 000 тенге.\n3. Договор составлен в двух экземплярах.');
+  body.append('lang', 'ru');
+  const res = await request(`http://127.0.0.1:${server.address().port}/api/analyze`, { method: 'POST', body, headers: { Accept: 'application/x-ndjson, application/json' } });
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  const first = JSON.parse((await reader.read()).value);
+  assert.equal(first.pending, true);
+  assert.equal(first.flags[0].lawRefId, 'MF-7');
+  answer();
+  const full = JSON.parse((await reader.read()).value);
+  assert.equal(full.pending, undefined);
+  assert.equal(full.summary.overview, 'Тест');
+  assert.equal(full.flags[0].lawRefId, 'MF-7');
+});

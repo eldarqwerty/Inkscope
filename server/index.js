@@ -25,7 +25,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
 const PORT = process.env.PORT || 3000;
 // Models are optional: if none is set, the server asks Google which models this key can use
-// and picks the newest Flash itself, so a renamed or retired model does not break checks.
+// and picks the newest Flash-Lite itself, so a renamed or retired model does not break checks.
 const PRIMARY_MODEL = (process.env.GEMINI_MODEL || '').trim();
 const FALLBACK_MODEL = (process.env.GEMINI_FALLBACK_MODEL || '').trim();
 // SDK 3.x defaults to the "v1" API, which lacks preview models and the "-latest" aliases.
@@ -134,7 +134,7 @@ async function generateJson(model, systemInstruction, parts, schema, timeoutMs, 
 const TIME_BUDGET_MS = Number(process.env.AI_TIME_BUDGET_MS || 52000);
 // A silent model is not waited for: after this time another one is asked too.
 // Reading a page is quick, a report is long and takes a good model more time.
-const PATIENCE_MS = { read: 8000, think: 14000 };
+const PATIENCE_MS = { read: 6000, think: 9000 };
 const tiredUntil = new Map();
 const LATEST_ALIAS = 'gemini-flash-latest';
 
@@ -238,11 +238,13 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
   const addDiscovered = async () => {
     discoveryDone = true;
     const found = await discoverModels();
+    // Flash-Lite goes first: in our checks it answered several times sooner than Flash, and
+    // all accuracy results in evaluation/README.md were measured with it.
     // Spread the fallbacks over model families: when Google is overloaded it is usually one
     // family (all Flash), so Flash-Lite or Pro often still answer.
     const of = kind => found.filter(m => rankModel(m)[0] === kind);
     const [flash, lite, pro] = [of(3), of(2), of(1)];
-    for (const m of [flash[0], lite[0], flash[1], LATEST_ALIAS, pro[0]]) if (m && !queue.includes(m) && !badModels.has(m)) queue.push(m);
+    for (const m of [lite[0], flash[0], flash[1], LATEST_ALIAS, pro[0]]) if (m && !queue.includes(m) && !badModels.has(m)) queue.push(m);
   };
   if (!queue.length) await addDiscovered();
 
@@ -551,13 +553,23 @@ async function readPages(parts) {
 
 app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), async (req, res) => {
   const files = req.files || [];
+  // A client that asks for lines gets the findings of the fixed rules at once, and the full
+  // report as the second line. Everyone else gets one JSON reply.
+  const lines = /application\/x-ndjson/.test(req.get('accept') || '');
+  let started = false;
+  const early = body => {
+    started = true;
+    res.set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
+    res.write(`${JSON.stringify({ ...body, pending: true })}\n`);
+  };
+  const send = body => (started ? res.end(`${JSON.stringify(body)}\n`) : res.json(body));
   try {
     const lang = Object.hasOwn(LANGS, req.body?.lang) ? req.body.lang : 'en';
     const jurisdiction = req.body?.jurisdiction === 'OTHER' ? 'OTHER' : 'KZ';
     const original = String(req.body?.text || '').replace(/\r\n?/g, '\n').trim();
     const text = redact(original);
     if (!files.length && original.length > TEXT_LIMIT) throw httpError(413, 'text_too_long');
-    const started = Date.now();
+    const startedAt = Date.now();
     let parts = fileParts(files);
     const readText = parts.some(part => part.inlineData) ? await readPages(parts) : '';
     parts = parts.map(({ plain, ...part }) => part);
@@ -575,20 +587,24 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     // Without text there is nothing to search with, so only the hand-checked base is used.
     const laws = source && jurisdiction === 'KZ' ? retrieveLaws(source) : { ids: LAW_IDS, hits: [] };
     const fromPhoto = readText.length >= 40 ? { sourceText: readText, fromPhoto: true } : {};
+    if (lines && jurisdiction === 'KZ' && looksLikeContract(source) && findRisks(source).length) {
+      const first = reportWithoutAi(source, lang);
+      early({ ...first, summary: { ...first.summary, overview: '' }, ...fromPhoto, jurisdiction, lang, engine: 'search', model: '' });
+    }
     let raw;
     try {
-      raw = await callModel(systemPrompt(lang, jurisdiction, laws), parts, ANALYSIS_SCHEMA, TIME_BUDGET_MS - (Date.now() - started));
+      raw = await callModel(systemPrompt(lang, jurisdiction, laws), parts, ANALYSIS_SCHEMA, TIME_BUDGET_MS - (Date.now() - startedAt));
     } catch (err) {
       const report = source && jurisdiction === 'KZ' && err.code !== 'rate_limited' ? reportWithoutAi(source, lang) : null;
       if (!report) throw err;
       console.warn('[inkscope] report without AI:', err?.code || '');
-      return res.json({ ...report, ...fromPhoto, jurisdiction, lang, engine: 'search', aiError: err?.code || '', model: '' });
+      return send({ ...report, ...fromPhoto, jurisdiction, lang, engine: 'search', aiError: err?.code || '', model: '' });
     }
     if (raw?.isContract !== true) {
       // The model sometimes rejects a real contract, for example a sale.
       const report = jurisdiction === 'KZ' && looksLikeContract(source) ? reportWithoutAi(source, lang) : null;
       if (!report) throw httpError(422, 'unreadable');
-      return res.json({ ...report, ...fromPhoto, jurisdiction, lang, engine: 'search', aiError: 'unreadable', model: '' });
+      return send({ ...report, ...fromPhoto, jurisdiction, lang, engine: 'search', aiError: 'unreadable', model: '' });
     }
     const analysis = sanitizeAnalysis(raw, jurisdiction, laws.ids);
     if (source) analysis.flags = groundFlags(source, analysis.flags);
@@ -599,11 +615,12 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    res.json({ ...analysis, ...fromPhoto, jurisdiction, lang, model: usedModel.get(raw) || '', local: localReplies.has(raw) });
+    send({ ...analysis, ...fromPhoto, jurisdiction, lang, model: usedModel.get(raw) || '', local: localReplies.has(raw) });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
-    res.status(status).json({ error: typeof err?.code === 'string' ? err.code : 'analysis_failed' });
+    const error = typeof err?.code === 'string' ? err.code : 'analysis_failed';
+    if (started) { if (status >= 500) reportFailure(req.path, status); send({ error }); } else res.status(status).json({ error });
   } finally {
     for (const f of files) f.buffer = null;
   }

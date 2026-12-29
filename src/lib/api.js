@@ -56,7 +56,27 @@ async function uploadBody(files) {
   return fd;
 }
 
-export async function analyzeContract({ files, text, lang, jurisdiction, signal }) {
+// The server first sends what its fixed rules found, then the full report, one JSON per line.
+async function readReport(res, onEarly) {
+  if (!/ndjson/.test(res.headers.get('content-type') || '')) return parse(res);
+  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '', last = null;
+  for (;;) {
+    const { value, done } = await reader.read();
+    rest += value || '';
+    const lines = rest.split('\n');
+    rest = done ? '' : lines.pop();
+    for (const line of lines.filter(Boolean)) {
+      last = JSON.parse(line);
+      if (last.pending) onEarly?.(last);
+    }
+    if (done) break;
+  }
+  if (last && !last.pending && !last.error) return last;
+  throw Object.assign(new Error(last?.error || 'network'), { code: last?.error || 'network' });
+}
+
+export async function analyzeContract({ files, text, lang, jurisdiction, signal, onEarly }) {
   if (STATIC) throw staticError();
   const fd = await uploadBody(files);
   if (text) fd.append('text', text);
@@ -64,12 +84,12 @@ export async function analyzeContract({ files, text, lang, jurisdiction, signal 
   fd.append('jurisdiction', jurisdiction);
   let res;
   try {
-    res = await fetch(`${API}/api/analyze`, { method: 'POST', headers: await authHeaders(), body: fd, signal });
+    res = await fetch(`${API}/api/analyze`, { method: 'POST', headers: { ...await authHeaders(), Accept: 'application/x-ndjson, application/json' }, body: fd, signal });
   } catch (e) {
     if (e.name === 'AbortError') throw e;
     throw netError();
   }
-  const result = await parse(res);
+  const result = await readReport(res, onEarly).catch(e => { throw e.name === 'AbortError' || e.code ? e : netError(); });
   localUsage('scans');
   return result;
 }

@@ -105,23 +105,33 @@ function Input({ onResult, onSample, history, setHistory }) {
     setBusy(true);
     const ctrl = new AbortController();
     abortRef.current = ctrl;
-    onResult({ loading: { files: useFiles, jurisdiction, cancel: () => { ctrl.abort(); setBusy(false); onResult({}); } } });
+    const cancel = () => { ctrl.abort(); setBusy(false); onResult({}); };
+    onResult({ loading: { files: useFiles, jurisdiction, cancel } });
+    const withText = data => ({ ...data, sourceText: useText || data.sourceText || '' });
+    let first = null;
+    const onEarly = data => {
+      first = withText(data);
+      onResult({ analysis: first, attachments: useFiles, cancel });
+    };
     try {
+      const ask = () => analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal, onEarly }).catch(e => {
+        if (e.name === 'AbortError' || !first) throw e;
+        // The first findings are already on the screen, so they stay as the report.
+        return { ...first, pending: undefined };
+      });
       // Google's "high demand" errors and slow answers are usually gone a few seconds later:
       // retry once quietly while the progress screen keeps running.
-      let data;
-      try {
-        data = await analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal });
-      } catch (e) {
-        if (e.name === 'AbortError' || !['ai_busy', 'timeout', 'server_error'].includes(e.code)) throw e;
+      const data = await ask().catch(async e => {
+        if (!['ai_busy', 'timeout', 'server_error'].includes(e.code)) throw e;
         await new Promise(r => setTimeout(r, 2500));
-        if (ctrl.signal.aborted) return;
-        data = await analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal });
-      }
-      const analysis = { ...data, sourceText: useText || data.sourceText || '' };
+        return ask();
+      });
+      const analysis = withText(data);
       const label = useFiles.length ? useFiles[0].name + (useFiles.length > 1 ? ` +${useFiles.length - 1}` : '') : (analysis.summary.title || 'Text');
       if (remember) setHistory(saveToHistory(analysis, label));
-      onResult({ analysis, attachments: useFiles });
+      // Someone who is already reading the first findings switches to the full report themselves.
+      const reading = first && window.scrollY > 240;
+      onResult(reading ? { analysis: first, attachments: useFiles, cancel, full: analysis } : { analysis, attachments: useFiles, refined: Boolean(first) });
     } catch (e) {
       if (e.name === 'AbortError') return;
       const key = `err.${e.code}`;
@@ -270,29 +280,28 @@ export default function Scan() {
   const [history, setHistory] = useState(loadHistory);
   const sampleId = useMemo(() => new URLSearchParams(search).get('sample'), [search]);
 
-  useEffect(() => { scrollTop(); }, [state.loading, state.analysis, sampleId]);
+  const shown = Boolean(state.analysis);
+  useEffect(() => { scrollTop(); }, [state.loading, shown, sampleId]);
 
   const sample = sampleId && SAMPLES[sampleId] ? sampleAnalysis(sampleId, lang) : null;
   const analysis = sample || state.analysis;
 
   const reset = () => {
+    state.cancel?.();
     setState({});
     if (sampleId) navigate('/scan');
   };
 
-  if (analysis) {
-    return (
-      <main className="page scan-page">
-        <div className="wrap"><Results attachments={sample ? undefined : state.attachments} analysis={analysis} onBack={reset} /></div>
-      </main>
-    );
-  }
+  // The form stays mounted, hidden, while the request behind the first findings is running.
+  const form = !analysis || Boolean(analysis.pending);
+  const showFull = state.full && (() => { setState({ analysis: state.full, attachments: state.attachments, refined: true }); scrollTop(); });
 
   return (
     <main className="page scan-page">
       <div className="wrap">
+        {analysis && <Results key={analysis.pending ? 'first' : 'full'} attachments={sample ? undefined : state.attachments} analysis={analysis} onBack={reset} still={state.refined} onFull={showFull} />}
         {state.loading && <Analyzing files={state.loading.files} jurisdiction={state.loading.jurisdiction} onCancel={state.loading.cancel} />}
-        <div hidden={Boolean(state.loading)}>
+        {form && <div hidden={Boolean(state.loading || analysis)}>
         <header className="page-head">
           <h1 className="h1">{t('scan.h1')}</h1>
           <p className="scan-focus">{whole(t('scan.focus'))}</p>
@@ -304,7 +313,7 @@ export default function Scan() {
           history={history}
           setHistory={setHistory}
         />
-        </div>
+        </div>}
       </div>
     </main>
   );

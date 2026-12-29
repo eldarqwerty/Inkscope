@@ -208,7 +208,7 @@ function Ask({ a, attachments }) {
   );
 }
 
-export default function Results({ analysis: a, onBack, attachments }) {
+export default function Results({ analysis: a, onBack, attachments, still, onFull }) {
   const { t, lang } = useI18n();
   const [copied, copy] = useCopy();
   const labels = useLabels();
@@ -225,13 +225,13 @@ export default function Results({ analysis: a, onBack, attachments }) {
   const sums = scenarios(terms, 1).length > 0;
 
   useLayoutEffect(() => {
-    if (reducedMotion()) return;
+    if (still || reducedMotion()) return;
     const ctx = gsap.context(() => {
       gsap.from('.rep-top > *', { autoAlpha: 0, y: 18, duration: 0.7, ease: 'power3.out', stagger: 0.08 });
       gsap.fromTo('.doc .hl', { '--hl': '0%' }, { '--hl': '100%', duration: 0.6, ease: 'power2.inOut', stagger: { amount: .36 }, delay: .2 });
     }, root);
     return () => ctx.revert();
-  }, [a]);
+  }, [a, still]);
 
   const jump = i => {
     const doc = docRef.current;
@@ -269,7 +269,13 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
       {a.sampleId && <p className="muted rep-sample">{t('res.sampleNote')}</p>}
 
-      {a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем то, что нашли правила и поиск по законам.', 'The AI did not answer. These are the results of fixed rules and a law search.', 'ЖИ жауап бермеді. Ережелер мен заң іздеуінің нәтижесі көрсетілген.')}</p>}
+      <div className={a.pending ? 'rep-pending' : 'sr-only'} role="status">{a.pending && (onFull ? <>
+        <span>{labels('', 'ИИ закончил проверку.', 'The AI has finished.', 'ЖИ тексеруді аяқтады.')}</span>
+        <button type="button" className="btn btn-ink" onClick={onFull}>{labels('', 'Показать полный отчёт', 'Show the full report', 'Толық есепті көрсету')}</button>
+      </> : <span>{labels('', 'Это первые находки наших правил. ИИ ещё читает договор и скоро дополнит отчёт.', 'These are the first findings of our rules. The AI is still reading and will complete the report soon.', 'Бұл ережелеріміздің алғашқы тапқандары. ЖИ шартты әлі оқып жатыр, есепті жақында толықтырады.')}</span>)}
+        {!a.pending && still && labels('', 'Полный отчёт готов.', 'The full report is ready.', 'Толық есеп дайын.')}</div>
+
+      {!a.pending && a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем то, что нашли правила и поиск по законам.', 'The AI did not answer. These are the results of fixed rules and a law search.', 'ЖИ жауап бермеді. Ережелер мен заң іздеуінің нәтижесі көрсетілген.')}</p>}
 
       {a.local && <p className="note-sample">{labels('', 'Отвечала модель на этом компьютере. Она слабее онлайн-версии, поэтому перечитай договор сам.', 'A model on this computer answered. It is weaker than the online one, so read the contract yourself too.', 'Осы компьютердегі модель жауап берді. Ол онлайн нұсқадан әлсіз, сондықтан шартты өзіңіз де оқып шығыңыз.')}</p>}
 
@@ -285,10 +291,10 @@ export default function Results({ analysis: a, onBack, attachments }) {
         {sums && <Receipt key={labelLang + a.sampleId} terms={terms} />}
         <div className="rep-about">
           <p>{whole(a.summary.overview)}</p>
-          <div className="res-actions">
+          {!a.pending && <div className="res-actions">
             {!STATIC && <button type="button" className="btn btn-ink" onClick={() => downloadRiskCard(a, t, labelLang)}>{labels('', 'Сохранить карточку рисков', 'Save the risk card', 'Тәуекел картасын сақтау')}</button>}
             <button type="button" className="linkbtn" onClick={() => copy('sum', summaryText())}>{copied === 'sum' ? t('res.copied') : t('res.copy')}</button>
-          </div>
+          </div>}
         </div>
       </header>
       <div className={`res-body ${segs.length ? 'has-doc' : ''}`}>
@@ -340,6 +346,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
         )}
       </div>
 
+      {!a.pending && <>
       <Missing a={a} />
       {a.jurisdiction === 'KZ' && a.sourceText && <RuleChecks text={a.sourceText} />}
       <Ledger a={a} />
@@ -351,6 +358,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
         <details><summary>{labels('', 'Посчитать расходы вручную', 'Count the costs by hand', 'Шығынды қолмен есептеу')}</summary><Costs /></details>
       </div>
       {a.sourceText?.length >= 40 || attachments?.length ? <Ask a={a} attachments={attachments} /> : <p className="muted">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
+      </>}
       <p className="disclaimer">{t('res.disclaimer')}</p>
     </div>
   );
