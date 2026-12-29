@@ -2,10 +2,10 @@ import { useLayoutEffect, useRef } from 'react';
 import { gsap, reducedMotion } from '../lib/motion.js';
 import keys from '../assets/home/keys.webp';
 import clock from '../assets/home/clock.webp';
-import coin from '../assets/home/coin.webp';
+import shadow from '../assets/home/coins-shadow.webp';
 
-// How far each coin of the stack lies off its axis, in % of its width.
-const COINS = [0, 2.4, -1.2, 1.6, -2, 0.8, -0.6, 1.8];
+// Every coin is a layer of one picture and carries the shade it throws on the coins below.
+const COINS = Object.values(import.meta.glob('../assets/home/coin-*.webp', { eager: true, import: 'default' }));
 
 // Rendered by scripts/home-3d/objects.py. What moves here shows what the clause does.
 const MOVES = {
@@ -17,9 +17,9 @@ const MOVES = {
     .fromTo(el.querySelector('.to-minute'), { rotation: 0 }, { rotation: 1800, duration: 2.4, ease: 'power2.inOut' }, 0),
   // one more every day
   loan: (el, tl) => tl
-    .from(el.querySelector('i'), { autoAlpha: 0, duration: 1.4 }, 0.3)
-    .from(el.querySelectorAll('img'), { autoAlpha: 0, duration: 0.07, stagger: 0.16 }, 0)
-    .from(el.querySelectorAll('img'), { y: -150, duration: 0.5, ease: 'bounce.out', stagger: 0.16 }, 0),
+    .from(el.querySelector('.to-shadow'), { autoAlpha: 0, duration: 1.2 }, 0.1)
+    .from(el.querySelectorAll('.to-coin'), { autoAlpha: 0, duration: 0.07, stagger: 0.16 }, 0)
+    .from(el.querySelectorAll('.to-coin'), { y: -150, duration: 0.5, ease: 'bounce.out', stagger: 0.16 }, 0),
 };
 
 export default function TrapObject({ id }) {
@@ -39,11 +39,11 @@ export default function TrapObject({ id }) {
   return (
     <div className={`trap-object to-${id}`} ref={ref} aria-hidden="true">
       {id === 'rent' && <img src={keys} width="640" height="873" alt="" loading="lazy" />}
-      {id === 'job' && <><img src={clock} width="640" height="738" alt="" loading="lazy" /><i className="to-hour" /><i className="to-minute" /></>}
-      {id === 'loan' && <i />}
-      {id === 'loan' && COINS.map((x, i) => (
-        <img key={i} src={coin} width="400" height="256" alt="" loading="lazy" style={{ left: `${x}%`, '--n': i }} />
-      ))}
+      {id === 'job' && <><img src={clock} width="720" height="624" alt="" loading="lazy" /><div className="to-dial"><i className="to-hour" /><i className="to-minute" /></div></>}
+      {id === 'loan' && <>
+        <img className="to-shadow" src={shadow} width="560" height="509" alt="" loading="lazy" />
+        {COINS.map(src => <img className="to-coin" key={src} src={src} width="560" height="509" alt="" loading="lazy" />)}
+      </>}
     </div>
   );
 }

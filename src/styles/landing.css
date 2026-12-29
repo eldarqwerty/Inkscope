@@ -14,7 +14,7 @@
 /* ---------- sections ---------- */
 .section { padding: clamp(52px, 7vw, 96px) 0; }
 
-.traps { border-top: 1.5px solid var(--ink); }
+.traps { overflow-x: clip; border-top: 1.5px solid var(--ink); }
 .traps-lead { margin-top: 18px; }
 .trap-rows { margin-top: clamp(32px, 4vw, 56px); border-bottom: 1px solid var(--rule-2); }
 .trap {
@@ -31,18 +31,19 @@
 .trap-quote { margin-top: 20px; font-family: var(--serif); font-size: 1.2rem; line-height: 1.6; }
 .trap-sum { font-size: clamp(3.3rem, 6vw, 5.2rem); font-weight: 640; line-height: 1; letter-spacing: -0.04em; white-space: nowrap; }
 .trap-note { text-wrap: balance; margin-top: 16px; max-width: 30ch; font-size: 1.05rem; line-height: 1.45; color: var(--ink-2); }
-/* The lines between the rows are shelves: the keys hang from one, the clock and the coins stand on one. */
+/* The lines between the rows are shelves: the keys hang from one, the clock and the coins stand just above one. */
 .trap-object { --w: clamp(200px, 21vw, 260px); position: absolute; right: 0; width: var(--w); pointer-events: none; }
 .trap-object img { width: 100%; height: auto; }
 .to-rent { top: -19px; }
 .to-rent img { transform-origin: 47% 5%; }
-.to-job { --w: clamp(230px, 25vw, 310px); right: -18px; bottom: calc(var(--w) * -0.0906 - 1px); }
-.to-job img { clip-path: inset(0 0 7.86% 0); }
-.to-job i { position: absolute; left: 46.4%; bottom: 43.1%; width: 3.4%; height: 19%; margin-left: -1.7%; border-radius: 3px; background: var(--ink); transform: rotate(330deg); transform-origin: 50% 100%; filter: drop-shadow(2px 3px 2px rgba(52, 42, 24, 0.35)); }
-.to-job .to-minute { width: 2.2%; height: 26%; margin-left: -1.1%; background: #b42318; transform: none; }
-.to-loan { --w: clamp(190px, 18.5vw, 232px); right: 14px; bottom: 0; aspect-ratio: 400 / 512; }
-.to-loan i { position: absolute; inset: 20% -9% 5% 20%; border-radius: 40% 40% 20% 20%; background: rgba(52, 42, 24, 0.3); filter: blur(16px); }
-.to-loan img { position: absolute; bottom: calc(-5.6% + var(--n) * 6.95%); }
+.to-job { --w: clamp(270px, 25vw, 350px); right: -62px; bottom: calc(var(--w) * -0.075 + 14px); }
+/* The plane of the dial in the picture (objects.py prints it), so the hands lie on it. */
+.to-dial { position: absolute; left: 37.11%; top: 57.46%; width: 50%; aspect-ratio: 1; margin: -25% 0 0 -25%; transform: matrix(0.891, 0.11, 0, 0.97, 0, 0); filter: drop-shadow(3px 4px 2px rgba(40, 32, 18, 0.38)); }
+.to-dial i { position: absolute; left: 50%; bottom: 50%; width: 6.4%; height: 25%; margin-left: -3.2%; clip-path: polygon(50% 0, 100% 78%, 72% 100%, 28% 100%, 0 78%); background: linear-gradient(90deg, #4b4d55 50%, #0b0c10 50%); transform: rotate(330deg); transform-origin: 50% 100%; }
+.to-dial .to-minute { width: 4.4%; height: 37%; margin-left: -2.2%; background: linear-gradient(90deg, #d8402f 50%, #94190e 50%); transform: none; }
+.to-dial::after { content: ''; position: absolute; left: 46.2%; top: 46.2%; width: 7.6%; height: 7.6%; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #a9abb1 45%, #55575d); }
+.to-loan { --w: clamp(220px, 19vw, 262px); right: -26px; bottom: calc(var(--w) * -0.141 + 16px); aspect-ratio: 560 / 509; }
+.to-loan img { position: absolute; inset: 0; }
 .marked { color: inherit; background: linear-gradient(#ffdb90, #ffdb90) left 70% / 100% 78% no-repeat; }
 
 /* law chip */
@@ -139,9 +140,9 @@
   .trap-cost { margin-top: 28px; }
   .trap-object { --w: 132px; }
   .to-rent { top: -11px; }
-  .to-job { --w: 156px; right: -14px; }
-  .to-loan { --w: 118px; right: 4px; }
-  .to-loan i { filter: blur(9px); }
+  .to-job { --w: 196px; right: -42px; bottom: -2px; }
+  .to-dial { filter: drop-shadow(1px 2px 1px rgba(40, 32, 18, 0.38)); }
+  .to-loan { --w: 150px; right: -20px; bottom: -8px; }
   .trap-rent .trap-type, .trap-rent .h3 { padding-right: 150px; }
   .trap-rent .h3 { min-height: 98px; }
   .trap-job .trap-cost, .trap-loan .trap-cost { min-height: 150px; padding-right: 146px; }

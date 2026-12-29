@@ -10,6 +10,7 @@ import math
 import sys
 from pathlib import Path
 import bpy
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 from PIL import Image, ImageFilter
 import numpy as np
@@ -234,63 +235,136 @@ def keys():
     render(scene, 'keys', 640)
 
 
+def floor(z):
+    """The clock and the coins stand on the page instead of leaning on it."""
+    bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, z))
+    bpy.context.object.name = 'wall'
+    bpy.context.object.is_shadow_catcher = True
+
+
+def numeral(mat, text, x, z, y, size):
+    c = bpy.data.curves.new('n', 'FONT')
+    c.body, c.size, c.align_x, c.align_y, c.extrude = text, size, 'CENTER', 'CENTER', 0.003
+    c.offset = 0.004
+    o = bpy.data.objects.new('n', c)
+    o.data.materials.append(mat)
+    o.location, o.rotation_euler = (x, y, z), (math.pi / 2, 0, 0)
+    bpy.context.collection.objects.link(o)
+
+
 def clock():
-    scene = start(1300, 1500, 3.2, look=(0.1, 0, 0.22))
-    wall()
+    tilt, turn, front = math.radians(14), math.radians(-27), -0.34
+    scene = start(1500, 1300, 3.7, tilt, look=(0.3, 0, 0.16))
+    floor(-1.03)
     gold, steel, black = metals()
-    face = material('face', (0.93, 0.9, 0.82), 0.6)
+    face = material('face', (0.7, 0.665, 0.58), 0.5)
     ink = material('ink', (0.012, 0.013, 0.016), 0.5)
-    drum(black, 1.0, 0.46, (0, 0, 0), 0.05)
-    ring(black, 0.94, 0.075, (0, -0.24, 0))
-    drum(face, 0.9, 0.02, (0, -0.232, 0), 0)
+    before = set(scene.objects)
+    # A deep body, a metal rim that stands out of it, a dial sunk behind the rim
+    drum(black, 1.0, 0.68, (0, 0, 0), 0.09)
+    rim = plate(steel, arc(0, 0, 0.965, 0, 360, 160)[:-1], [arc(0, 0, 0.925, 0, 360, 160)[:-1]], 0.22, 0.05)
+    rim.location, rim.rotation_euler = (0, front - 0.06, 0), (math.pi / 2, 0, 0)
+    drum(face, 0.9, 0.02, (0, front, 0), 0)
     for i in range(60):
-        a = math.radians(6 * i)
-        big = i % 5 == 0
-        r = 0.74 if big else 0.79
-        size = (0.045 if big else 0.012, 0.008, 0.16 if big else 0.05)
-        box(ink, size, (r * math.sin(a), -0.244, r * math.cos(a)), a, 0)
+        a, big = math.radians(6 * i), i % 5 == 0
+        r = 0.8 if big else 0.81
+        box(ink, (0.026 if big else 0.01, 0.008, 0.09 if big else 0.045), (r * math.sin(a), front - 0.012, r * math.cos(a)), a, 0)
+    for i in range(1, 13):
+        a = math.radians(30 * i)
+        numeral(ink, str(i), 0.62 * math.sin(a), 0.62 * math.cos(a), front - 0.012, 0.21)
     for side in (-1, 1):
         a = math.radians(33 * side)
         d = Vector((math.sin(a), 0, math.cos(a)))
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.36, segments=96, ring_count=48, location=d * 1.06)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.38, segments=96, ring_count=48, location=d * 1.1)
         bell = bpy.context.object
-        bell.scale = (1, 0.92, 0.72)
+        bell.scale = (1, 1, 0.76)
         bell.rotation_euler = (0, a, 0)
         done(bell, gold)
         cut = bell.modifiers.new('c', 'BOOLEAN')
-        bpy.ops.mesh.primitive_cube_add(size=2, location=d * 0.12, rotation=(0, a, 0))
+        bpy.ops.mesh.primitive_cube_add(size=2, location=d * 0.14, rotation=(0, a, 0))
         cutter = bpy.context.object
         cutter.hide_render = True
         cut.object, cut.operation = cutter, 'DIFFERENCE'
-        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.055, location=d * 1.33)
-        done(bpy.context.object, black)
-        bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=0.4, location=d * 1.05, rotation=(0, a, 0))
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=0.055, location=d * 1.4)
         done(bpy.context.object, steel)
-        foot = math.radians(180 - 34 * side)
-        f = Vector((math.sin(foot), 0, math.cos(foot)))
-        bpy.ops.mesh.primitive_cone_add(radius1=0.055, radius2=0.1, depth=0.42, vertices=64, location=f * 1.13, rotation=(0, foot + math.pi, 0))
-        done(bpy.context.object, black, bevel=0.02)
-    box(steel, (0.04, 0.04, 0.42), (0, 0, 1.1), bevel=0.01)
-    bpy.ops.mesh.primitive_cylinder_add(radius=0.075, depth=0.24, vertices=48, location=(0, 0, 1.33), rotation=(0, math.pi / 2, 0))
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.03, depth=0.4, location=d * 1.08, rotation=(0, a, 0))
+        done(bpy.context.object, steel)
+        foot = math.radians(180 - 40 * side)
+        f = Vector((math.sin(foot), -0.14, math.cos(foot)))
+        bpy.ops.mesh.primitive_cone_add(radius1=0.06, radius2=0.11, depth=0.42, vertices=64, location=f * 1.13, rotation=(0, foot + math.pi, 0))
+        done(bpy.context.object, steel, bevel=0.02)
+    box(steel, (0.045, 0.045, 0.46), (0, 0, 1.12), bevel=0.01)
+    bpy.ops.mesh.primitive_cylinder_add(radius=0.08, depth=0.26, vertices=48, location=(0, 0, 1.36), rotation=(0, math.pi / 2, 0))
     done(bpy.context.object, steel, bevel=0.02)
-    render(scene, 'clock', 640)
+    body = bpy.data.objects.new('body', None)
+    scene.collection.objects.link(body)
+    for o in set(scene.objects) - before - {body}:
+        o.parent = body
+    body.rotation_euler = (0, 0, turn)
+    # The hands are drawn on the page, so the page needs to know where the dial is.
+    bpy.context.view_layer.update()
+    place = lambda x, z: world_to_camera_view(scene, scene.camera, body.matrix_world @ Vector((x, front - 0.05, z)))
+    o, x, z = place(0, 0), place(1, 0), place(0, 1)
+    print('DIAL centre %.4f %.4f' % (o.x, 1 - o.y), 'across', [round(v, 4) for v in (x.x - o.x, o.y - x.y)], 'up', [round(v, 4) for v in (z.x - o.x, o.y - z.y)])
+    render(scene, 'clock', 720)
 
 
-def coin(mat, z=0.0, x=0.0):
-    r, t, n = 0.9, 0.2, 110
-    pts = [(math.cos(2 * math.pi * i / (n * 4)) * (r if i % 4 < 2 else r - 0.018), math.sin(2 * math.pi * i / (n * 4)) * (r if i % 4 < 2 else r - 0.018)) for i in range(n * 4)]
-    edge = plate(mat, pts, [arc(0, 0, 0.76, 0, 360, 128)[:-1]], t, 0.02)
-    edge.location = (x, 0, z)
-    drum(mat, 0.8, t - 0.07, (x, 0, z), 0, axis='Z')
-    for size, y in (((0.72, 0.12), 0.45), ((0.72, 0.12), 0.21), ((0.14, 0.72), -0.21)):
-        box(mat, (*size, 0.05), (x, y, z + t / 2 - 0.02), bevel=0.014)
+def coin(mat, x, y, z, turn):
+    r, t, n = 0.9, 0.17, 120
+    before = set(bpy.context.scene.objects)
+    pts = [(math.cos(2 * math.pi * i / (n * 4)) * (r if i % 4 < 2 else r - 0.012), math.sin(2 * math.pi * i / (n * 4)) * (r if i % 4 < 2 else r - 0.012)) for i in range(n * 4)]
+    plate(mat, pts, [arc(0, 0, 0.8, 0, 360, 128)[:-1]], t, 0.022)
+    drum(mat, 0.82, t - 0.07, (0, 0, 0), 0, axis='Z')
+    ring(mat, 0.7, 0.012, (0, 0, t / 2 - 0.035), (0, 0, 0))
+    for size, at in (((0.62, 0.11), 0.38), ((0.62, 0.11), 0.17), ((0.13, 0.62), -0.19)):
+        box(mat, (*size, 0.06), (0, at, t / 2 - 0.03), bevel=0.018)
+    holder = bpy.data.objects.new('coin', None)
+    bpy.context.collection.objects.link(holder)
+    parts = set(bpy.context.scene.objects) - before - {holder}
+    for o in parts:
+        o.parent = holder
+    holder.location, holder.rotation_euler = (x, y, z), (0, 0, turn)
+    return parts
 
 
 def coins():
-    tilt = math.radians(27)
-    scene = start(1000, 640, 2.0, tilt)
-    coin(material('coin', (1.0, 0.6, 0.09), 0.32, 1, brushed=0.012))
-    render(scene, 'coin', 400, 88)
+    """Every coin is a layer: the coin itself and the shade it throws on the coins below."""
+    thick, lies = 0.17, ((0, 0, 0.1), (0.07, 0.02, -0.5), (-0.04, -0.03, 0.4), (0.05, 0.04, -0.2), (-0.09, 0, 0.7), (0.03, -0.04, -0.4), (0.0, 0.02, 0.12))
+    scene = start(1100, 1000, 2.75, math.radians(27), look=(0.16, 0, 0.42))
+    floor(-thick / 2)
+    ground = bpy.data.objects['wall']
+    mat = material('coin', (0.93, 0.58, 0.16), 0.3, 1, brushed=0.02)
+    stack = [coin(mat, x, y, i * thick, a) for i, (x, y, a) in enumerate(lies)]
+    # Without the page under them the lower coins would be lit from below.
+    ground.is_shadow_catcher = False
+    ground.visible_camera = False
+    ground.data.materials.append(material('page', (0.9, 0.88, 0.84), 0.9))
+    last = None
+    for i, parts in enumerate(stack):
+        for j, others in enumerate(stack):
+            for o in others:
+                o.hide_render = j > i
+        full = np.asarray(shot(scene, out / 'coin.png')).astype(float)
+        for j, others in enumerate(stack):
+            for o in others:
+                o.hide_render = j != i
+        layer = full.copy()
+        mask = np.asarray(shot(scene, out / 'coin.png'))[..., 3:].astype(float) / 255
+        if last is not None:
+            tone = lambda a: a[..., :3].sum(-1, keepdims=True) + 1
+            shade = np.clip(1 - tone(full) / tone(last) - 0.03, 0, 0.9) * (last[..., 3:] > 250)
+            shade = np.asarray(Image.fromarray((shade[..., 0] * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(1.5))).astype(float)[..., None] / 255
+            alpha = mask + shade * (1 - mask)
+            layer[..., :3] = (full[..., :3] * mask + np.array((40, 22, 4)) * shade * (1 - mask)) / np.maximum(alpha, 1e-3)
+            layer[..., 3:] = alpha * 255
+        last = full
+        image = Image.fromarray(layer.clip(0, 255).astype(np.uint8), 'RGBA')
+        image.resize((560, round(560 * image.height / image.width)), Image.LANCZOS).save(out / f'coin-{i}.webp', quality=86, method=6)
+    for others in stack:
+        for o in others:
+            o.hide_render, o.visible_camera = False, False
+    ground.is_shadow_catcher = ground.visible_camera = True
+    render(scene, 'coins-shadow', 280)
 
 
 only = [a[7:] for a in sys.argv if a.startswith('--only=')]

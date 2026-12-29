@@ -63,9 +63,9 @@ export default function Snow() {
     let w = 0, h = 0, raf = 0, last = 0;
 
     const make = top => {
-      const radius = between(5, 11);
+      const radius = between(3.5, 7);
       return {
-        shape: radius < 7 ? 0 : Math.floor(Math.random() * SHAPES.length),
+        shape: radius < 5 ? 0 : Math.floor(Math.random() * SHAPES.length),
         turn: Math.random() * Math.PI, spin: between(-0.012, 0.012),
         x: Math.random() * w, y: top ? between(-60, -10) : Math.random() * h,
         radius,
