@@ -40,7 +40,7 @@ flowchart TD
 
 | What to inspect | Implementation and limits |
 | --- | --- |
-| Sources | The server searches the official texts of eight acts (1,757 articles, [`server/law`](server/law/search.js)) for every clause and gives the model the matches together with a [hand-checked set of 25 references](shared/kzLaw.js). The model can cite only these IDs. An allowed ID can still point to an inapplicable rule. The search needs pasted text. Photos and PDFs use the 25 references only. |
+| Sources | The server searches the official texts of eight acts (1,757 articles, [`server/law`](server/law/search.js)) for every clause and gives the model the matches together with a [hand-checked set of 25 references](shared/kzLaw.js). The model can cite only these IDs. An allowed ID can still point to an inapplicable rule. Photos and scans are read into text first and then go through the same steps. If reading fails, the model looks at the pages directly with the 25 references only. |
 | Missed risks | [Fixed rules](shared/riskRules.js) add common risks that the model did not mark. They read Russian text only. If the model does not answer, the report is built from the rules and the law search, and says so. |
 | Evidence | [Quote matching](shared/evidence.js) tolerates whitespace and typography differences. For text submissions, the API removes unmatched excerpts and marks linked claims as uncertain. Compare scan and photo excerpts with the original yourself. |
 | Calculations | [Financial terms](shared/impact.js) require numeric evidence. The model identifies the terms. Code checks the inputs and calculates the amounts. An omitted result can mean insufficient evidence. |

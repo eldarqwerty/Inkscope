@@ -76,7 +76,8 @@ export async function analyzeContract({ files, text, lang, jurisdiction, signal 
 
 export async function askContract({ question, lang, contractText, files, jurisdiction }) {
   if (STATIC) throw staticError();
-  const body = await uploadBody(files);
+  // A photo that was already read needs no second upload.
+  const body = await uploadBody(contractText ? [] : files);
   body.append('question', redact(question));
   if (jurisdiction) body.append('jurisdiction', jurisdiction);
   body.append('lang', lang);

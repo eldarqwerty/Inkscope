@@ -110,7 +110,7 @@ function Input({ onResult, onSample, history, setHistory }) {
         if (ctrl.signal.aborted) return;
         data = await analyzeContract({ files: useFiles, text: useText, lang, jurisdiction, signal: ctrl.signal });
       }
-      const analysis = { ...data, sourceText: useText || '' };
+      const analysis = { ...data, sourceText: useText || data.sourceText || '' };
       const label = useFiles.length ? useFiles[0].name + (useFiles.length > 1 ? ` +${useFiles.length - 1}` : '') : (analysis.summary.title || 'Text');
       if (remember) setHistory(saveToHistory(analysis, label));
       onResult({ analysis, attachments: useFiles });

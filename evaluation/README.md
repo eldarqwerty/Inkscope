@@ -60,6 +60,8 @@ The live site on 29 December 2026, model gemini-3.5-flash-lite, one run each:
 
 For the 34 formal clauses the model found 28. The rules as they were before tuning found 25, and only one clause was missed by both, so 33 of 34 is the fairest estimate of the two together. The rules have since been corrected on these clauses, so a new estimate needs new clauses. The samples are small, a repeated run can differ, and no lawyer has reviewed the labels.
 
+Page images, 12 fictional contracts of the youth set in five quality levels (`scripts/score-photos.mjs`), before photos were read into text: 10 answered, 19 of 23 planted risks found (83%), 19 of 21 marks matched a label. The damage on the pages is simulated.
+
 Run `node scripts/build-law-base.mjs` to download the acts again and rebuild `server/law/laws.json`. The file stores the date of each edition. The texts come from adilet.zan.kz.
 
 ## Synthetic contracts

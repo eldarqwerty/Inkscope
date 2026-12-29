@@ -194,16 +194,16 @@ async function discoverModels() {
   return ids;
 }
 
-async function callModel(systemInstruction, parts, schema) {
+async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_MS) {
   // With an Alem key, text never falls back to Gemini: a silent switch would send it abroad.
   if (alemEnabled() && parts.every(part => typeof part.text === 'string')) {
     await reserveCall();
-    const out = await alemJson(systemInstruction, parts.map(part => part.text).join('\n\n'), schema, TIME_BUDGET_MS);
+    const out = await alemJson(systemInstruction, parts.map(part => part.text).join('\n\n'), schema, budget);
     usedModel.set(out, alemModel());
     return out;
   }
   getAi();
-  const deadline = Date.now() + TIME_BUDGET_MS;
+  const deadline = Date.now() + budget;
   const configured = [PRIMARY_MODEL, lastGoodModel, FALLBACK_MODEL].filter(m => m && !badModels.has(m));
   const queue = [...new Set(configured)];
   let discoveryDone = false;
@@ -227,7 +227,7 @@ async function callModel(systemInstruction, parts, schema) {
     tried.add(model);
     const left = deadline - Date.now();
     if (left < 6000) break;
-    const timeout = Math.min(tried.size === 1 ? 30000 : 40000, left - 500);
+    const timeout = Math.min(tried.size === 1 ? Math.min(30000, budget * 0.6) : 40000, left - 500);
     try {
       const out = await generateJson(model, systemInstruction, parts, schema, timeout);
       lastGoodModel = model;
@@ -470,9 +470,41 @@ function fileParts(files) {
     const mimeType = resolveMime(file);
     if (!ALLOWED_MIME.test(mimeType)) throw httpError(400, 'unsupported_file');
     if (!file.buffer?.length) throw httpError(400, 'empty_file');
-    if (mimeType === 'text/plain') return textBlock('contract', redact(file.buffer.toString('utf8')));
+    if (mimeType === 'text/plain') {
+      const plain = redact(file.buffer.toString('utf8'));
+      return { ...textBlock('contract', plain), plain };
+    }
     return { inlineData: { mimeType, data: file.buffer.toString('base64') } };
   });
+}
+
+// ---------- Photos and scans ----------
+// The photo is read first, then the text goes through the same steps as pasted text: law
+// search, exact quotes, checked amounts and fixed rules.
+const PAGES_SCHEMA = {
+  type: Type.OBJECT,
+  required: ['pages'],
+  properties: { pages: { type: Type.ARRAY, items: { type: Type.STRING } } },
+};
+const READ_PAGES = `${contractPolicy}
+Copy the text of the uploaded pages word for word in the original language, one array item per page, in the order of the pages.
+Do not summarise, translate, correct or complete anything. Copy numbers, dates, percentages and names exactly as printed or written.
+Join the lines of one paragraph into one line. Start every numbered clause on a new line and keep its number.
+Write [?] in place of anything you cannot read. Never guess a number. Skip stamps, signatures and page numbers. If a page has no text, return an empty string for it.`;
+// Leaves the analysis at least 20 of the 52 seconds.
+const READ_BUDGET_MS = Math.min(30000, TIME_BUDGET_MS - 20000);
+
+async function readPages(parts) {
+  try {
+    const { pages } = await callModel(READ_PAGES, parts.filter(part => part.inlineData), PAGES_SCHEMA, READ_BUDGET_MS);
+    const read = (Array.isArray(pages) ? pages : []).filter(page => typeof page === 'string' && page.trim());
+    const typed = parts.filter(part => part.text).map(part => part.plain);
+    return redact([...typed, ...read].join('\n\n').replace(/\r\n?/g, '\n').trim()).slice(0, TEXT_LIMIT);
+  } catch (err) {
+    if (err.code === 'rate_limited' || err.code === 'ai_key_invalid') throw err;
+    console.warn('[inkscope] reading pages failed:', err?.code || '');
+    return '';
+  }
 }
 
 app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), async (req, res) => {
@@ -483,8 +515,13 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     const original = String(req.body?.text || '').replace(/\r\n?/g, '\n').trim();
     const text = redact(original);
     if (!files.length && original.length > TEXT_LIMIT) throw httpError(413, 'text_too_long');
-    const parts = fileParts(files);
-    if (files.length) {
+    const started = Date.now();
+    let parts = fileParts(files);
+    const readText = parts.some(part => part.inlineData) ? await readPages(parts) : '';
+    parts = parts.map(({ plain, ...part }) => part);
+    if (readText.length >= 40) {
+      parts = [textBlock('contract', readText)];
+    } else if (files.length) {
       parts.push({ text: 'Read every page (OCR scans and photos carefully) and return the structured analysis.' });
     } else if (text.length >= 40) {
       parts.push(textBlock('contract', text));
@@ -492,23 +529,24 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
       throw httpError(400, 'no_input');
     }
 
-    const source = files.length ? '' : text;
-    // Photos and PDFs have no text to search with, so they use the hand-checked base only.
+    const source = files.length ? (readText.length >= 40 ? readText : '') : text;
+    // Without text there is nothing to search with, so only the hand-checked base is used.
     const laws = source && jurisdiction === 'KZ' ? retrieveLaws(source) : { ids: LAW_IDS, hits: [] };
+    const fromPhoto = readText.length >= 40 ? { sourceText: readText, fromPhoto: true } : {};
     let raw;
     try {
-      raw = await callModel(systemPrompt(lang, jurisdiction, laws), parts, ANALYSIS_SCHEMA);
+      raw = await callModel(systemPrompt(lang, jurisdiction, laws), parts, ANALYSIS_SCHEMA, TIME_BUDGET_MS - (Date.now() - started));
     } catch (err) {
       const report = source && jurisdiction === 'KZ' && err.code !== 'rate_limited' ? reportWithoutAi(source, lang) : null;
       if (!report) throw err;
       console.warn('[inkscope] report without AI:', err?.code || '');
-      return res.json({ ...report, jurisdiction, lang, engine: 'search', aiError: err?.code || '', model: '' });
+      return res.json({ ...report, ...fromPhoto, jurisdiction, lang, engine: 'search', aiError: err?.code || '', model: '' });
     }
     if (raw?.isContract !== true) {
       // The model sometimes rejects a real contract, for example a sale.
       const report = jurisdiction === 'KZ' && looksLikeContract(source) ? reportWithoutAi(source, lang) : null;
       if (!report) throw httpError(422, 'unreadable');
-      return res.json({ ...report, jurisdiction, lang, engine: 'search', aiError: 'unreadable', model: '' });
+      return res.json({ ...report, ...fromPhoto, jurisdiction, lang, engine: 'search', aiError: 'unreadable', model: '' });
     }
     const analysis = sanitizeAnalysis(raw, jurisdiction, laws.ids);
     if (source) analysis.flags = groundFlags(source, analysis.flags);
@@ -519,7 +557,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    res.json({ ...analysis, jurisdiction, lang, model: usedModel.get(raw) || '' });
+    res.json({ ...analysis, ...fromPhoto, jurisdiction, lang, model: usedModel.get(raw) || '' });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
@@ -542,7 +580,7 @@ app.post('/api/ask', countUsage, aiRateLimit, upload.array('files', 8), async (r
     if (question.length < 3) throw httpError(400, 'no_question');
     const lang = Object.hasOwn(LANGS, req.body?.lang) ? req.body.lang : 'en';
     const contractText = redact(String(req.body?.contractText || '').slice(0, TEXT_LIMIT));
-    const parts = fileParts(req.files || []);
+    const parts = fileParts(req.files || []).map(({ plain, ...part }) => part);
     if (!parts.length) {
       if (contractText.length < 40) throw httpError(410, 'qa_expired');
       parts.push(textBlock('contract', contractText));
