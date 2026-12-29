@@ -165,7 +165,8 @@ def render(scene, name, width, quality=84, apart=False):
         # The shadow alone: without the haze of the room, warm like the page, gone before the edge.
         # It is soft, so a small picture of it is enough.
         walls[0].hide_render = False
-        if apart:  # one lamp, so that the shadow has a side
+        if apart:  # one small lamp, so that the shadow has a side and a shape
+            next(o for o in scene.objects if o.type == 'LIGHT').data.size = 1.1
             scene.world.node_tree.nodes['Background'].inputs[1].default_value = 0.25
             for lamp in [o for o in scene.objects if o.type == 'LIGHT'][1:]:
                 lamp.hide_render = True
@@ -174,7 +175,7 @@ def render(scene, name, width, quality=84, apart=False):
             if o.name != 'wall':
                 o.visible_camera = False
         a = np.asarray(shot(scene, out / f'{name}.png'))[..., 3].astype(float) / 255
-        a = np.clip((a - 0.13) / 0.87, 0, 1) * 0.62
+        a = np.clip((a - 0.13) / 0.87, 0, 1) * (0.78 if apart else 0.62)
         h, w = a.shape
         y, x = np.mgrid[0:h, 0:w]
         edge = np.minimum(np.minimum(x, w - 1 - x) / (0.13 * w), np.minimum(y + 0.05 * h, h - 1 - y) / (0.1 * h)).clip(0, 1)
