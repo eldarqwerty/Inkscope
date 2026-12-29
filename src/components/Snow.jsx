@@ -8,7 +8,7 @@ const COUNT = 75;                     // on a laptop screen, fewer on a phone
 const DARK = '.lawbase, .final, .footer';
 const COLORS = { dark: '255, 255, 255', light: '124, 160, 212' };
 
-const REACH = { mouse: 8, touch: 24 }; // px around a flake that still count as a hit, a finger is less exact
+const REACH = { mouse: 12, touch: 24 }; // px around a flake that still count as a hit, a finger is less exact
 const BURST = 420;                    // ms
 
 const between = (a, b) => a + Math.random() * (b - a);
