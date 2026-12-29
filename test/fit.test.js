@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { reviewFlags } from '../server/law/fit.js';
+import { findRisks } from '../shared/riskRules.js';
 
 const head = { rent: 'Договор найма квартиры. Наймодатель и Наниматель заключили договор.', job: 'Трудовой договор. Работодатель и Работник заключили договор.', loan: 'Договор микрокредита. МФО и Заёмщик заключили договор.' };
 const run = (type, clause, lawRefId, lawStatus = 'unclear') =>
@@ -54,4 +55,9 @@ test('marks stay when a number or a condition is bad for the reader', () => {
 
 test('a mark on two sentences stays when only one of them is fair', () => {
   assert.equal(run('job', 'Испытательный срок три месяца. В этот период отпуск не предоставляется.', '').length, 1);
+});
+
+test('repairs are a risk only when the tenant pays', () => {
+  assert.equal(findRisks('Прорвавшую батарею жилец меняет за собственные деньги.', 'rent')[0]?.law, 'CCS-552');
+  assert.deepEqual(findRisks('Прорвавшую батарею хозяйка меняет за собственные деньги.', 'rent'), []);
 });
