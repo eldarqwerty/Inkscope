@@ -61,3 +61,11 @@ test('time spent on a silent model still counts after a stand-in failed', async 
   assert.ok(Date.now() - started < 90);
   assert.deepEqual(quiet, ['a']);
 });
+
+test('when two models are silent a third one is asked', async () => {
+  const m = models({ a: [900, 'A'], b: [900, 'B'], c: [10, 'C'], d: [10, 'D'] });
+  const started = Date.now();
+  assert.equal((await firstAnswer(m)).model, 'c');
+  assert.ok(Date.now() - started < 300);
+  assert.deepEqual(m.log, ['ask a', 'ask b', 'ask c', 'stop a', 'stop b']);
+});

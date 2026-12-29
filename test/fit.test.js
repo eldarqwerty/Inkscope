@@ -61,3 +61,9 @@ test('repairs are a risk only when the tenant pays', () => {
   assert.equal(findRisks('Прорвавшую батарею жилец меняет за собственные деньги.', 'rent')[0]?.law, 'CCS-552');
   assert.deepEqual(findRisks('Прорвавшую батарею хозяйка меняет за собственные деньги.', 'rent'), []);
 });
+
+test('fees and early repayment in plain words are found', () => {
+  assert.equal(findRisks('За обслуживание займа списывают 1 200 тенге в месяц.', 'loan')[0]?.id, 'service-fee');
+  assert.equal(findRisks('За возврат раньше срока заёмщик платит 5% от остатка.', 'loan')[0]?.id, 'early-repayment');
+  assert.deepEqual(findRisks('Клиент, вернувший деньги раньше срока, платит проценты за фактические дни.', 'loan'), []);
+});
