@@ -11,7 +11,7 @@ test('reads JSON wrapped in reasoning, prose or code fences', () => {
 });
 
 test('with an Alem key text goes only to Alem, even when Alem fails', async t => {
-  Object.assign(process.env, { VERCEL: '1', GEMINI_API_KEY: 'test-only', GEMINI_MODEL: 'gemini-test', ALEM_API_KEY: 'test-alem', ALEM_MODEL: 'alemllm' });
+  Object.assign(process.env, { VERCEL: '1', CLOUDFLARE_API_TOKEN: 'test-only', CLOUDFLARE_ACCOUNT_ID: 'test', ALEM_API_KEY: 'test-alem', ALEM_MODEL: 'alemllm' });
   const { default: app } = await import('../server/index.js');
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { SAMPLE_ORDER, sampleAnalysis } from '../src/samples.js';
+import { gemmaReply, useGemma } from './support/gemma.js';
 import { groundFlags, TEXT_LIMIT } from '../shared/evidence.js';
 
 test('all demo quotes are exact source excerpts in all languages', () => {
@@ -14,9 +15,7 @@ test('all demo quotes are exact source excerpts in all languages', () => {
 });
 
 test('API checks source evidence before returning the report', async t => {
-  process.env.VERCEL = '1';
-  process.env.GEMINI_API_KEY = 'test-only';
-  process.env.GEMINI_MODEL = 'gemini-test';
+  useGemma();
   const { default: app } = await import('../server/index.js');
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
@@ -33,14 +32,12 @@ test('API checks source evidence before returning the report', async t => {
   };
   const flag = { title: 'Срок', risk: 'high', lawRefId: 'LC-36', lawStatus: 'violates' };
   const reply = { isContract: true, summary: { overview: 'Тест', contractType: 'job' },
-    financialTerms: [{ key: 'salary', literal: '280 000', quote: 'Оклад 280 000 тенге в месяц.' }],
+    missing: [], financialTerms: [{ key: 'salary', literal: '280 000', quote: 'Оклад 280 000 тенге в месяц.' }],
     flags: [
     { ...flag, quote: 'Испытательный срок составляет 5 месяцев', replacement: 'Срок составляет 1 месяц' },
     { ...flag, quote: 'Испытательный срок составляет 6 месяцев' }
   ] };
-  const model = t.mock.method(globalThis, 'fetch', async () => Response.json({
-    candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(reply) }] }, finishReason: 'STOP' }]
-  }));
+  const model = t.mock.method(globalThis, 'fetch', async () => gemmaReply(reply));
   const over = await analyze('а'.repeat(TEXT_LIMIT + 1));
   assert.equal(over.status, 413);
   assert.equal((await over.json()).error, 'text_too_long');
@@ -63,9 +60,7 @@ test('API checks source evidence before returning the report', async t => {
 });
 
 test('follow-up requests work with pasted text and no prior analysis session', async t => {
-  process.env.VERCEL = '1';
-  process.env.GEMINI_API_KEY = 'test-only';
-  process.env.GEMINI_MODEL = 'gemini-test';
+  useGemma();
   const { default: app } = await import('../server/index.js');
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
@@ -73,9 +68,7 @@ test('follow-up requests work with pasted text and no prior analysis session', a
 
   const request = globalThis.fetch;
   const answer = { answer: 'Three months.', quote: 'Срок составляет 3 месяца', lawRefId: '' };
-  const model = t.mock.method(globalThis, 'fetch', async () => Response.json({
-    candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(answer) }] }, finishReason: 'STOP' }],
-  }));
+  const model = t.mock.method(globalThis, 'fetch', async () => gemmaReply(answer));
   const ask = body => request(`http://127.0.0.1:${server.address().port}/api/ask`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -93,9 +86,10 @@ test('follow-up requests work with pasted text and no prior analysis session', a
   body.append('question', 'What is the term?');
   body.append('files', new Blob(['%PDF-1.4 mock contract'], { type: 'application/pdf' }), 'lease.pdf');
   const fileResponse = await request(`http://127.0.0.1:${server.address().port}/api/ask`, { method: 'POST', body });
-  assert.equal(fileResponse.status, 200);
-  assert.deepEqual(await fileResponse.json(), answer);
-  assert.equal(model.mock.callCount(), 2);
+  // The browser reads files itself. A file that is sent anyway never reaches the AI.
+  assert.equal(fileResponse.status, 400);
+  assert.equal((await fileResponse.json()).error, 'unsupported_file');
+  assert.equal(model.mock.callCount(), 1);
 });
 
 test('typographic variants map to original source characters without changing amounts', () => {
@@ -112,9 +106,7 @@ test('typographic variants map to original source characters without changing am
 });
 
 test('first findings are sent before the model answers', async t => {
-  process.env.VERCEL = '1';
-  process.env.GEMINI_API_KEY = 'test-only';
-  process.env.GEMINI_MODEL = 'gemini-test';
+  useGemma();
   const { default: app } = await import('../server/index.js');
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
@@ -124,7 +116,7 @@ test('first findings are sent before the model answers', async t => {
   const asked = new Promise(resolve => { answer = resolve; });
   t.mock.method(globalThis, 'fetch', async () => {
     await asked;
-    return Response.json({ candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify({ isContract: true, summary: { overview: 'Тест', contractType: 'loan' }, flags: [], missing: [], financialTerms: [] }) }] }, finishReason: 'STOP' }] });
+    return gemmaReply({ isContract: true, summary: { overview: 'Тест', contractType: 'loan' }, flags: [], missing: [], financialTerms: [] });
   });
   const body = new FormData();
   body.append('text', 'Договор микрокредита.\n1. МФО и Заёмщик заключили договор.\n2. За выдачу взимается комиссия 5 000 тенге.\n3. Договор составлен в двух экземплярах.');
@@ -139,4 +131,32 @@ test('first findings are sent before the model answers', async t => {
   assert.equal(full.pending, undefined);
   assert.equal(full.summary.overview, 'Тест');
   assert.equal(full.flags[0].lawRefId, 'MF-7');
+});
+
+test('two requests write the report, and the findings do not depend on the second one', async t => {
+  useGemma();
+  const { default: app } = await import('../server/index.js');
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const request = globalThis.fetch;
+  const bodies = [];
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const { messages } = JSON.parse(init.body);
+    bodies.push(init.body);
+    return messages[0].content.includes('only these fields: isContract, flags')
+      ? gemmaReply({ isContract: true, flags: [{ title: 'Срок', risk: 'high', lawRefId: 'LC-36', lawStatus: 'violates', quote: 'Испытательный срок составляет 5 месяцев' }] })
+      : new Response('{}', { status: 400 });
+  });
+  const body = new FormData();
+  body.append('text', 'Трудовой договор. Работник Иванов Иван Иванович, ИИН 010203500123. Испытательный срок составляет 5 месяцев. Оклад 280 000 тенге в месяц.');
+  body.append('lang', 'ru');
+  const res = await request(`http://127.0.0.1:${server.address().port}/api/analyze`, { method: 'POST', body });
+  const report = await res.json();
+  assert.equal(res.status, 200);
+  assert.equal(bodies.length, 2);
+  assert.ok(bodies.every(sent => !/010203500123|Иванович/.test(sent)));
+  assert.equal(report.flags[0].lawRefId, 'LC-36');
+  assert.equal(report.summary.contractType, 'job');
+  assert.ok(report.summary.overview);
 });

@@ -46,9 +46,9 @@ Results on 29 December 2026:
 
 Only the first and third rows say something about new contracts. The author of the rules wrote the questions, clauses and labels, and no lawyer has reviewed them.
 
-`GEMINI_API_KEY=... node scripts/score-ai.mjs 50` sends labelled fictional contracts through the full check with the real model. With `--site` it checks a deployed version.
+`CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/score-ai.mjs 50` sends labelled fictional contracts through the full check with the real model. With `--site` it checks a deployed version.
 
-The live site on 29 December 2026, model gemini-3.5-flash-lite, one run each:
+The site before it moved to Gemma 4, model gemini-3.5-flash-lite, one run each:
 
 | Check | Before the law search | With the law search |
 | --- | --- | --- |
@@ -60,7 +60,7 @@ The live site on 29 December 2026, model gemini-3.5-flash-lite, one run each:
 
 For the 34 formal clauses the model found 28. The rules as they were before tuning found 25, and only one clause was missed by both, so 33 of 34 is the fairest estimate of the two together. The rules have since been corrected on these clauses, so a new estimate needs new clauses. The samples are small, a repeated run can differ, and no lawyer has reviewed the labels.
 
-Page images, the same 12 fictional contracts of the youth set in five quality levels (`scripts/score-photos.mjs`), live site, one run each:
+Page images, the same 12 fictional contracts of the youth set in five quality levels, one run each on the site as it was then, when Gemini still read the photos:
 
 | | Model looks at the photo | Photo is read into text first |
 | --- | --- | --- |
@@ -122,3 +122,16 @@ Photos are read on the device with Tesseract (Russian and Kazakh models). 75 fic
 | poor | 86.2% | 91.1% |
 
 10 of the 75 pages were refused because the reader was not confident enough. In the 65 accepted ones the fixed rules found 126 of the 130 risks they find in the exact text, and a surname or street stayed visible in 3 contracts. These are rendered pages, not real phone photos. Handwriting is read badly.
+
+## Gemma 4 instead of Gemini
+
+The site now uses `gemma-4-26b-a4b-it` on Cloudflare Workers AI, because Gemini's free tier may train on submitted content. The same five sets of clauses for leases, jobs and microloans, one run each on 29 December 2026:
+
+| | gemini-3.5-flash-lite | gemma-4-26b-a4b-it |
+| --- | --- | --- |
+| Risks found by the model alone | 81 of 92 (88%) | 88 of 92 (96%) |
+| With fixed rules (tuned on Gemini's misses in these sets) | 92 of 92 | 91 of 92 |
+| Expected article cited, risks that were found | 90 of 91 | 87 of 90 |
+| Marks on fair clauses | 0 of 72 | 1 of 72 |
+
+Two requests write one report at the same time, about 140 neurons together, so the free 10,000 a day last for about 70 checks. The answer takes about 10 to 40 seconds and depends on how busy Cloudflare is. In Kazakh the model alone found most of the planted risks in three samples, but there is no scored set yet. The author wrote the clauses and labels, and no lawyer has reviewed them.

@@ -2,11 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
-import { contextSize, plainSchema } from '../server/ollama.js';
+import { contextSize } from '../server/ollama.js';
 
-test('schema and context size for a local model', () => {
-  assert.deepEqual(plainSchema({ type: 'OBJECT', required: ['a'], properties: { a: { type: 'STRING', enum: ['x'] } } }),
-    { type: 'object', required: ['a'], properties: { a: { type: 'string', enum: ['x'] } } });
+test('context size for a local model', () => {
   assert.equal(contextSize(1000), 8192);
   assert.equal(contextSize(30000), 24576);
   assert.throws(() => contextSize(100000), { code: 'text_too_long' });
@@ -25,9 +23,9 @@ test('without internet the local model answers, and in local mode nothing goes o
   }).listen(0, '127.0.0.1');
   t.after(() => ollama.close());
   await once(ollama, 'listening');
-  Object.assign(process.env, { VERCEL: '1', GEMINI_API_KEY: 'test-only', GEMINI_MODEL: 'gemini-test', OLLAMA_MODEL: 'test-model', OLLAMA_URL: `http://127.0.0.1:${ollama.address().port}` });
+  Object.assign(process.env, { VERCEL: '1', CLOUDFLARE_API_TOKEN: 'test-only', CLOUDFLARE_ACCOUNT_ID: 'test', OLLAMA_MODEL: 'test-model', OLLAMA_URL: `http://127.0.0.1:${ollama.address().port}` });
   delete process.env.ALEM_API_KEY;
-  t.after(() => { for (const key of ['OLLAMA_MODEL', 'OLLAMA_URL', 'OLLAMA_ONLY', 'GEMINI_API_KEY']) delete process.env[key]; });
+  t.after(() => { for (const key of ['OLLAMA_MODEL', 'OLLAMA_URL', 'OLLAMA_ONLY', 'CLOUDFLARE_API_TOKEN']) delete process.env[key]; });
   const { default: app } = await import('../server/index.js');
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
@@ -35,10 +33,9 @@ test('without internet the local model answers, and in local mode nothing goes o
   const request = globalThis.fetch;
   const online = t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('fetch failed'); });
   const base = `http://127.0.0.1:${server.address().port}`;
-  const analyze = async file => {
+  const analyze = async () => {
     const body = new FormData();
-    if (file) body.append('files', new Blob(['image'], { type: 'image/jpeg' }), 'document-1.jpg');
-    else body.append('text', 'Договор найма.\n1. Наниматель платит 200 000 тенге в месяц.\n2. Депозит 100 000 тенге не возвращается.');
+    body.append('text', 'Договор найма.\n1. Наниматель платит 200 000 тенге в месяц.\n2. Депозит 100 000 тенге не возвращается.');
     body.append('lang', 'ru');
     const res = await request(`${base}/api/analyze`, { method: 'POST', body });
     return { status: res.status, ...await res.json() };
@@ -61,10 +58,7 @@ test('without internet the local model answers, and in local mode nothing goes o
   assert.equal(online.mock.callCount(), before);
   assert.equal((await (await request(`${base}/api/health`)).json()).local, true);
 
-  handler = () => [500, { error: 'this model does not support images' }];
-  assert.equal((await analyze(true)).error, 'ollama_photo');
   handler = () => [404, { error: 'model not found' }];
-  assert.equal((await analyze(true)).error, 'ollama_model');
   assert.equal((await analyze()).engine, 'search');
   assert.equal(online.mock.callCount(), before);
 });

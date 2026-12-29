@@ -276,6 +276,8 @@ export default function Results({ analysis: a, onBack, still, onFull }) {
 
       {!a.pending && a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем то, что нашли правила и поиск по законам.', 'The AI did not answer. These are the results of fixed rules and a law search.', 'ЖИ жауап бермеді. Ережелер мен заң іздеуінің нәтижесі көрсетілген.')}</p>}
 
+      {a.partial && <p className="note-sample">{labels('', 'ИИ не успел закончить ответ. Самые важные пункты показаны, но часть могла не войти. Проверь договор ещё раз позже.', 'The AI ran out of time. The most important clauses are shown, but some may be missing. Check the contract again later.', 'ЖИ жауабын аяқтап үлгермеді. Ең маңызды тармақтар көрсетілді, бірақ кейбірі кірмей қалуы мүмкін. Шартты кейінірек қайта тексеріңіз.')}</p>}
+
       {a.local && <p className="note-sample">{labels('', 'Отвечала модель на этом компьютере. Она слабее онлайн-версии, поэтому перечитай договор сам.', 'A model on this computer answered. It is weaker than the online one, so read the contract yourself too.', 'Осы компьютердегі модель жауап берді. Ол онлайн нұсқадан әлсіз, сондықтан шартты өзіңіз де оқып шығыңыз.')}</p>}
 
 

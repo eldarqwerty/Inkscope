@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
+import { gemmaReply, useGemma } from './support/gemma.js';
 import { leaseBlocks, leaseDocument, leaseTerms, leaseReady } from '../shared/lease.js';
 
 const data = { start:'2027-01-01', end:'2027-11-30', rent:'180000', deposit:'0', utilities:'included', day:'5' };
@@ -26,9 +27,7 @@ test('the document reflects selected terms and local fields', () => {
 });
 
 test('API returns only typed fields and rejects oversized requests before generation', async t => {
-  process.env.VERCEL = '1';
-  process.env.GEMINI_API_KEY = 'test-only';
-  process.env.GEMINI_MODEL = 'gemini-test';
+  useGemma();
   const { default: app } = await import('../server/index.js');
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
@@ -37,9 +36,7 @@ test('API returns only typed fields and rejects oversized requests before genera
   const post = description => request(`http://127.0.0.1:${server.address().port}/api/lease`, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ description }),
   });
-  const model = t.mock.method(globalThis, 'fetch', async () => Response.json({
-    candidates:[{ content:{ role:'model', parts:[{ text:JSON.stringify({ ...data, owner:'extra', pets:'unknown' }) }] } }],
-  }));
+  const model = t.mock.method(globalThis, 'fetch', async () => gemmaReply({ ...data, owner:'extra', pets:'unknown' }));
   assert.equal((await post('а'.repeat(1501))).status, 400);
   assert.equal(model.mock.callCount(), 0);
   assert.deepEqual(await (await post('Условия найма')).json(), data);

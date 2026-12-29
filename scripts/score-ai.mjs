@@ -1,9 +1,9 @@
 // End-to-end accuracy: sends fictional labelled contracts through the real /api/analyze code
 // with a real model and compares the report with the labels.
-// GEMINI_API_KEY=... node scripts/score-ai.mjs [number of contracts] [seed] [--misses]
+// CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... node scripts/score-ai.mjs [number of contracts] [seed] [--misses]
 // Add --site https://... to check a deployed site instead of the local code. The rules are then
 // applied here to its answers, because the site may run an older version.
-// Every contract is one model call, so mind the daily quota of the key.
+// Every contract is two model calls, so mind the daily quota.
 import http from 'node:http';
 import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';

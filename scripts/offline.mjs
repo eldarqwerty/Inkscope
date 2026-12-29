@@ -1,6 +1,6 @@
 // Starts Inkscope on this computer with a local model. No internet and no key needed.
 // npm run offline            only the local model, nothing leaves the computer
-// npm run offline -- auto    Gemini first (key in .env), the local model without internet
+// npm run offline -- auto    the online model first (token in .env), the local model without internet
 import 'dotenv/config';
 import { existsSync } from 'node:fs';
 
@@ -19,5 +19,5 @@ process.env.OLLAMA_MODEL = model;
 process.env.OLLAMA_ONLY = process.argv.includes('auto') ? '0' : '1';
 delete process.env.VERCEL;
 await import('../server/index.js');
-console.log(`Модель: ${model}. Режим: ${process.env.OLLAMA_ONLY === '1' ? 'только этот компьютер' : 'сначала Gemini, без интернета этот компьютер'}.`);
+console.log(`Модель: ${model}. Режим: ${process.env.OLLAMA_ONLY === '1' ? 'только этот компьютер' : 'сначала онлайн-модель, без интернета этот компьютер'}.`);
 console.log(`Открой http://localhost:${process.env.PORT || 3000}/ru/scan`);

@@ -17,7 +17,6 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@google/genai": "^3.8.0",
     "@supabase/supabase-js": "^2.120.0",
     "diff": "^9.0.0",
     "docx": "^9.16.2",

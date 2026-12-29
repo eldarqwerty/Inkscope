@@ -17,7 +17,7 @@ Inkscope helps people in Kazakhstan review a lease, employment agreement or micr
 
 ## A one-minute walkthrough
 
-The [fictional lease](https://inkscope-kz.vercel.app/en/scan?sample=rent&snow=0) comes with a prepared report. It runs without a Gemini key or an account.
+The [fictional lease](https://inkscope-kz.vercel.app/en/scan?sample=rent&snow=0) comes with a prepared report. It runs without an AI key or an account.
 
 1. **Find the cost.** Open **View clauses** under the penalty. Clause 6.1 charges 2% of the monthly rent per day. At 220,000 ₸ per month, that comes to 44,000 ₸ over ten days. Legal caps and other terms can change what someone actually owes.
 2. **Change the delay.** Move the slider to eleven days. The estimate rises to 48,400 ₸. The browser performs the calculation.
@@ -31,7 +31,7 @@ Two more examples cover a [4,500 ₸ loan fee](https://inkscope-kz.vercel.app/en
 flowchart TD
   input["Text, PDF or photo in the browser"] --> prep["Read photos on the device, mask the text, show it to the user"]
   prep -->|User submits| api["Express API on Vercel"]
-  api -->|Prepared content| ai["Google Gemini API, Mistral as a backup"]
+  api -->|Prepared content| ai["Gemma 4 on Cloudflare Workers AI"]
   ai -->|Proposed findings and excerpts| verify["Server checks article IDs and financial inputs"]
   verify -->|Also matches quotes when source text is available| report["Report in the browser"]
   report --> local["Calculate scenarios and compare revisions locally"]
@@ -45,16 +45,16 @@ flowchart TD
 | Evidence | [Quote matching](shared/evidence.js) tolerates whitespace and typography differences. For text submissions, the API removes unmatched excerpts and marks linked claims as uncertain. Compare scan and photo excerpts with the original yourself. |
 | Calculations | [Financial terms](shared/impact.js) require numeric evidence. The model identifies the terms. Code checks the inputs and calculates the amounts. An omitted result can mean insufficient evidence. |
 | Revisions | [Local edits](shared/revision.js) require a unique excerpt for automatic replacement. Readers can review the differences and download proposals. |
-| Without AI | The three prepared examples, [local employment rules](shared/rules.js), manual lease drafting, the calculator and version comparison remain available. New AI reports, follow-up answers and extracting lease terms from a description require Gemini or the [backup model](server/mistral.js), which is asked when Gemini is busy or out of quota. |
+| Without AI | The three prepared examples, [local employment rules](shared/rules.js), manual lease drafting, the calculator and version comparison remain available. New AI reports, follow-up answers and extracting lease terms from a description require the [online model](server/cloudflare.js) or a local one. |
 
 ## Privacy and limits
 
 Use fictional documents for demonstrations. Avoid personal, confidential or restricted material.
 
 - Photos and PDFs are read in the browser and are never uploaded. The browser masks common identifiers in the text and shows it before sending. [Masking](shared/privacy.js) can miss details, so users can edit the text.
-- Live analysis sends the prepared content through the [API](server/index.js) to Gemini, or to Mistral when Gemini is busy or out of quota. Each follow-up resends the relevant content. Processing may take place outside Kazakhstan.
-- The app processes uploaded files in memory for the request. [Optional history](src/lib/history.js) saves up to 20 reports, including available source text, in the browser. Other users of that browser profile could read them.
-- Read the [privacy notice](https://inkscope-kz.vercel.app/en/privacy) and [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [Mistral terms](https://legal.mistral.ai/terms), including age and data-use restrictions, before planning a deployment.
+- Live analysis sends the prepared content through the [API](server/index.js) to Gemma 4, an open model on Cloudflare Workers AI. Cloudflare [states](https://developers.cloudflare.com/workers-ai/platform/data-usage/) that it does not train on this content and does not retain it after the answer, with limited legal and security exceptions. Each follow-up resends the text. Processing takes place outside Kazakhstan. [Offline mode](docs/SETUP.ru.md) keeps everything on the computer.
+- The server refuses files and does not store the text. [Optional history](src/lib/history.js) saves up to 20 reports, including available source text, in the browser. Other users of that browser profile could read them.
+- Read the [privacy notice](https://inkscope-kz.vercel.app/en/privacy) and the [Cloudflare terms](https://www.cloudflare.com/terms/), including age and data-use restrictions, before planning a deployment.
 
 ## Evidence and open questions
 
@@ -72,7 +72,7 @@ npm run build
 npm start
 ```
 
-Open the [local rental demo](http://localhost:3000/en/scan?sample=rent&snow=0). For live analysis, copy `.env.example` to `.env`, set `GEMINI_API_KEY` on the server and restart. Keep secrets out of Git and client-side variables.
+Open the [local rental demo](http://localhost:3000/en/scan?sample=rent&snow=0). For live analysis, copy `.env.example` to `.env`, set `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` on the server and restart. Keep secrets out of Git and client-side variables.
 
 | Command | Purpose |
 | --- | --- |

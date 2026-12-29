@@ -115,7 +115,7 @@ test('a risk that the model missed is added, and one that it marked is not repea
 
 test('API answers with rules and law search when the model is unavailable', async t => {
   process.env.VERCEL = '1';
-  delete process.env.GEMINI_API_KEY;
+  delete process.env.CLOUDFLARE_API_TOKEN;
   delete process.env.ALEM_API_KEY;
   const { default: app } = await import('../server/index.js');
   const server = app.listen(0, '127.0.0.1');

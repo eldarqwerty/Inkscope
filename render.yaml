@@ -7,7 +7,9 @@ services:
     startCommand: npm start
     healthCheckPath: /api/health
     envVars:
-      - key: GEMINI_API_KEY
+      - key: CLOUDFLARE_API_TOKEN
+        sync: false
+      - key: CLOUDFLARE_ACCOUNT_ID
         sync: false
       - key: NODE_VERSION
         value: 22
