@@ -43,7 +43,10 @@ function Input({ onResult, onSample, history, setHistory }) {
   const cameraRef = useRef(null);
   const abortRef = useRef(null);
 
+  const [local, setLocal] = useState(false);
+
   useEffect(() => () => abortRef.current?.abort(), []);
+  useEffect(() => { warmUp().then(setLocal); }, []);
 
   const addFiles = async list => {
     if (preparing || editing !== null) return;
@@ -222,7 +225,7 @@ function Input({ onResult, onSample, history, setHistory }) {
             <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy || tooLong || preparing}>{t('scan.go')}</button>
             <span className="muted small">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-              {t('scan.privacy')}
+              {local ? l('', 'Договор проверит модель на этом компьютере. В интернет он не уйдёт.', 'A model on this computer checks the contract. It does not go online.', 'Шартты осы компьютердегі модель тексереді. Ол интернетке жіберілмейді.') : t('scan.privacy')}
             </span>
           </div>
         </div>
@@ -277,7 +280,6 @@ export default function Scan() {
   const [history, setHistory] = useState(loadHistory);
   const sampleId = useMemo(() => new URLSearchParams(search).get('sample'), [search]);
 
-  useEffect(() => { warmUp(); }, []);
   useEffect(() => { scrollTop(); }, [state.loading, state.analysis, sampleId]);
 
   const sample = sampleId && SAMPLES[sampleId] ? sampleAnalysis(sampleId, lang) : null;

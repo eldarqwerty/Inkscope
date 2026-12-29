@@ -94,9 +94,10 @@ export async function askContract({ question, lang, contractText, files, jurisdi
 }
 
 // Wake a sleeping backend (free hosting) while the visitor reads the landing page.
+// Resolves to true when the server uses only a model on this computer.
 export function warmUp() {
-  if (STATIC) return;
-  fetch(`${API}/api/health`, { cache: 'no-store' }).catch(() => {});
+  if (STATIC) return Promise.resolve(false);
+  return fetch(`${API}/api/health`, { cache: 'no-store' }).then(res => res.json()).then(body => body.local === true).catch(() => false);
 }
 
 export async function extractLease(description, signal) {

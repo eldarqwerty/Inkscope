@@ -4,6 +4,7 @@
 // Add --site https://... to check a deployed site instead of the local code. The rules are then
 // applied here to its answers, because the site may run an older version.
 // Every contract is one model call, so mind the daily quota of the key.
+import http from 'node:http';
 import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
 import { impactKeys } from '../shared/impact.js';
@@ -32,11 +33,23 @@ const sum = { contracts: 0, failed: 0, lost: 0, risks: 0, ai: 0, all: 0, flags: 
 const models = new Set();
 const saved = [];
 let consecutive = 0;
+// fetch gives up after five minutes, and a local model without a graphics card can need more.
+async function send(url, form) {
+  if (!url.startsWith('http://')) return fetch(url, { method: 'POST', body: form });
+  const packed = new Response(form), bytes = Buffer.from(await packed.arrayBuffer());
+  return new Promise((resolve, reject) => {
+    http.request(url, { method: 'POST', headers: { 'Content-Type': packed.headers.get('content-type'), 'Content-Length': bytes.length } }, async res => {
+      const chunks = [];
+      for await (const chunk of res) chunks.push(chunk);
+      resolve(new Response(Buffer.concat(chunks), { status: res.statusCode }));
+    }).on('error', reject).end(bytes);
+  });
+}
 async function check(contract) {
   if (consecutive >= 3) return;
   const body = new FormData();
   body.append('text', contract.text); body.append('lang', 'ru'); body.append('jurisdiction', 'KZ');
-  const res = await fetch(`${base}/api/analyze`, { method: 'POST', body });
+  const res = await send(`${base}/api/analyze`, body);
   const report = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   if (!res.ok || report.engine === 'search') {
     sum.failed++; sum.lost += contract.risks.length;
@@ -66,9 +79,11 @@ async function check(contract) {
     if (report.financialTerms[key]?.value === value) sum.amountRight++; else if (show) console.log(contract.id, 'amount', key, value, 'got', report.financialTerms[key]?.value);
   }
 }
-// Two at a time: quick enough, and gentle to the quota per minute.
-const queue = [...list];
-await Promise.all([0, 1].map(async () => { while (queue.length) await check(queue.shift()); }));
+// Two at a time (ONE=1 for a local model): quick enough, and gentle to the quota per minute.
+// --only 8 checks the first eight of the same list, for a slow local model.
+const only = process.argv.indexOf('--only');
+const queue = only > 0 ? list.slice(0, Number(process.argv[only + 1])) : [...list];
+await Promise.all((process.env.ONE ? [0] : [0, 1]).map(async () => { while (queue.length) await check(queue.shift()); }));
 if (process.env.SAVE) writeFileSync(process.env.SAVE, JSON.stringify(saved));
 const percent = (a, b) => b ? `${a}/${b} = ${(100 * a / b).toFixed(1)}%` : 'no data';
 console.log(`\nContracts checked: ${sum.contracts}, no answer: ${sum.failed}, model: ${[...models].join()}
