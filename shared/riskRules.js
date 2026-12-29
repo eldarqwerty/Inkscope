@@ -233,13 +233,18 @@ export function findRisks(text, type = contractType(text)) {
 }
 // Adds the risks that the model did not mark. A clause that it already marked is left alone,
 // so its own explanation always wins.
-export function addMissedRisks(text, flags, lang = 'ru', type = undefined) {
-  const spans = matchQuotes(text, flags).filter(Boolean);
+// If it named no article for the clause, the article of the rule is added.
+export function addMissedRisks(text, given, lang = 'ru', type = undefined) {
+  const flags = [...given], own = matchQuotes(text, flags), spans = own.filter(Boolean);
   const risks = findRisks(text, type), places = matchQuotes(text, risks);
   const added = [];
   risks.forEach((risk, i) => {
     const place = places[i];
-    if (!place || spans.some(span => span.start < place.end && place.start < span.end)) return;
+    if (!place) return;
+    const overlaps = span => span && span.start < place.end && place.start < span.end;
+    const marked = own.findIndex(overlaps);
+    if (marked >= 0 && !flags[marked].lawRefId && risk.law) flags[marked] = { ...flags[marked], lawRefId: risk.law, lawStatus: risk.status };
+    if (spans.some(overlaps)) return;
     spans.push(place);
     const [title, explanation] = RISK_COPY[risk.id][lang] || RISK_COPY[risk.id].en;
     added.push({

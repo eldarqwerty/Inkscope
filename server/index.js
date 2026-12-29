@@ -384,7 +384,7 @@ Tasks:
 4. For each flag, replacement is proposed contract wording in the ORIGINAL contract language for exactly the excerpt in quote. Keep unrelated rights and duties unchanged. Use empty string when there is no specific excerpt, or a safe replacement needs additional facts. Never invent an agreed number or deadline.
 5. financialTerms: return [] unless there are unambiguous explicit KZT terms. Each key at most once. Include a verbatim quote with the clause number, currency, period and calculation basis. literal is ONLY the exact digits with their original separators, no currency or percent sign. Do not calculate. Omit missing, conflicting, conditional, approximate or foreign-currency terms. Never assume zero.
 rent = monthly rent, deposit = security deposit, salary = monthly base salary, principal = original loan amount, withheld = single flat fee deducted from loan at disbursement, term = total loan duration in calendar days. Percentage keys require an explicit daily simple percentage, for example 0.3 means 0.3%. interest = daily interest on original principal. lateRent = daily penalty on full monthly rent. lateLoan = daily penalty on full original principal. Omit rates on unpaid balances or with grace periods, caps or varying rates. If ANY clause of the contract caps, limits or delays the penalty, omit lateRent and lateLoan. Judge every key separately: omitting one key never affects the others. Always return rent, deposit, salary, principal, withheld and term when the contract states them plainly.
-Set isContract to true only for a readable contract. Otherwise set it to false, return empty flags and missing and say so in summary.overview.
+Set isContract to true for any readable contract or agreement: also a sale, instalment, services, works, rental of things, internship, dormitory or a loan between people, and also a draft, a template or one with blanks. Otherwise set it to false, return empty flags and missing and say so in summary.overview.
 This is information, not legal advice.`;
 }
 
@@ -455,6 +455,7 @@ function reportWithoutAi(text, lang) {
   const analysis = { ...report, flags: withLaw(flags.length ? flags : report.flags, lang) };
   return { ...analysis, financialTerms: contractTerms(analysis.summary.contractType, [], text) };
 }
+const looksLikeContract = text => /^\s*(?:\S+\s+){0,4}(?:договор|соглашение|шарт)/iu.test(text) && (text.match(/^\s*\d+(?:\.\d+)*[.)]\s/gm) || []).length >= 3;
 const NO_AI = {
   ru: 'ИИ сейчас не ответил. Ниже пункты, которые нашли постоянные правила. Они видят не всё.',
   en: 'The AI did not answer. Below are the clauses found by fixed rules. They do not see everything.',
@@ -503,7 +504,12 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
       console.warn('[inkscope] report without AI:', err?.code || '');
       return res.json({ ...report, jurisdiction, lang, engine: 'search', aiError: err?.code || '', model: '' });
     }
-    if (raw?.isContract !== true) throw httpError(422, 'unreadable');
+    if (raw?.isContract !== true) {
+      // The model sometimes rejects a real contract, for example a sale.
+      const report = jurisdiction === 'KZ' && looksLikeContract(source) ? reportWithoutAi(source, lang) : null;
+      if (!report) throw httpError(422, 'unreadable');
+      return res.json({ ...report, jurisdiction, lang, engine: 'search', aiError: 'unreadable', model: '' });
+    }
     const analysis = sanitizeAnalysis(raw, jurisdiction, laws.ids);
     if (source) analysis.flags = groundFlags(source, analysis.flags);
     if (source && jurisdiction === 'KZ') analysis.flags = addMissedRisks(source, analysis.flags, lang);

@@ -46,7 +46,9 @@ Results on 29 December 2026:
 
 Only the first and third rows say something about new contracts. The author of the rules wrote the questions, clauses and labels, and no lawyer has reviewed them.
 
-`GEMINI_API_KEY=... node scripts/score-ai.mjs 50` sends labelled fictional contracts through the full check with the real model. It has not been run yet.
+`GEMINI_API_KEY=... node scripts/score-ai.mjs 50` sends labelled fictional contracts through the full check with the real model. It has not been run on the version with the law search yet.
+
+The version before the law search was measured on the live site on 29 December 2026 with 19 fictional contracts, one per category (`--site`, seed 9001). The model answered 15. It rejected three real contracts as unreadable and timed out on one. In the 15 answers it found 30 of 34 planted risks (88%). Counting the unanswered contracts as missed, it found 30 of 46 (65%). The sample is small and the contracts come from our own templates.
 
 Run `node scripts/build-law-base.mjs` to download the acts again and rebuild `server/law/laws.json`. The file stores the date of each edition. The texts come from adilet.zan.kz.
 

@@ -108,6 +108,8 @@ test('a risk that the model missed is added, and one that it marked is not repea
   assert.ok(text.includes(flags[0].quote));
   assert.equal(flags[1], flag);
   // The microfinance law does not apply to a loan between people.
+  // No article from the model: the one from the rule is added.
+  assert.equal(addMissedRisks(text, [{ ...flag, lawRefId: '', lawStatus: 'none' }], 'ru').find(f => f.title === 'Пеня').lawRefId, 'MF-6');
   assert.equal(findRisks('Заёмщик уплачивает пеню 2% от суммы займа за каждый день просрочки.', 'loan')[0].law, 'CCS-725-1');
 });
 
