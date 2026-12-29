@@ -5,6 +5,8 @@ import SplitReveal from '../components/SplitReveal.jsx';
 import Reveal from '../components/Reveal.jsx';
 import CountUp from '../components/CountUp.jsx';
 import { isHolidaySeason } from '../lib/season.js';
+import pen from '../assets/home/pen.webp';
+import penShadow from '../assets/home/pen-shadow.webp';
 import CheckedOn from '../components/CheckedOn.jsx';
 import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
@@ -233,7 +235,7 @@ function Faq() {
   );
 }
 
-/** The last page of the sample lease: the landlord has signed, the line of the tenant is still empty. */
+/** The last page of the sample lease: the landlord has signed, the pen waits over the line of the tenant. */
 function LastPage() {
   const { lang } = useI18n();
   const ref = useRef(null);
@@ -243,11 +245,12 @@ function LastPage() {
   useLayoutEffect(() => {
     if (reducedMotion()) return;
     const ctx = gsap.context(() => {
-      gsap.from(ref.current, {
-        yPercent: 45, rotation: 7, duration: 1.1, ease: 'power3.out',
-        scrollTrigger: { trigger: ref.current.parentElement, start: 'top 80%', once: true },
-      });
-    });
+      gsap.timeline({ scrollTrigger: { trigger: ref.current.parentElement, start: 'top 80%', once: true } })
+        .from(ref.current, { yPercent: 45, rotation: 7, duration: 1.1, ease: 'power3.out' })
+        .from('.lp-pen', { x: 110, y: -80, rotation: 9, duration: 1.2, ease: 'power3.out' }, 0.75)
+        .from('.lp-pen', { autoAlpha: 0, duration: 0.3 }, 0.75)
+        .from('.lp-shade', { x: 150, y: 50, autoAlpha: 0, duration: 1.2, ease: 'power3.out' }, 0.75);
+    }, ref);
     return () => ctx.revert();
   }, []);
   return (
@@ -259,18 +262,21 @@ function LastPage() {
         <p>{plain}</p>
         <div className="lp-signs">
           {sides.map((side, i) => {
-            const [who, name] = side.split(/:\s*_+\s*/);
+            const who = side.split(':')[0];
             return (
               <div className="lp-sign" key={who}>
                 <span>{who}</span>
                 <span className="lp-line">
+                  {i === 1 && <>
+                    <span className="lp-lift is-shade"><img className="lp-shade" src={penShadow} width="450" height="270" alt="" loading="lazy" /></span>
+                    <span className="lp-lift"><img className="lp-pen" src={pen} width="900" height="540" alt="" loading="lazy" /></span>
+                  </>}
                   {i === 0 && (
                     <svg viewBox="0 0 120 40" width="120" height="40">
                       <path d="M6 29C14 10 26 3 25 13 24 24 9 35 15 34c9-2 15-20 20-19 4 1-4 15 1 15 6 0 9-13 13-13 3 0-2 12 3 12 6 0 8-11 12-11 3 0 0 10 5 10 9 0 18-9 45-13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
                     </svg>
                   )}
                 </span>
-                <span>{name}</span>
               </div>
             );
           })}

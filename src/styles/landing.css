@@ -134,17 +134,27 @@
 .final-h:lang(kk) { font-size: clamp(2.3rem, 4.6vw, 4rem); line-height: 1.08; }
 .final-micro { margin-top: 18px; font-size: 0.92rem; color: #aeafb6; }
 /* the sheet comes out from behind the footer line */
-.last-page { align-self: end; height: 440px; padding-top: 52px; }
+.last-page { align-self: end; height: 452px; padding-top: 52px; }
 .lp-sheet { min-height: 520px; padding: 34px 34px 0; border-radius: 4px; background: #fff; color: var(--ink); font-family: var(--serif); font-size: 0.98rem; line-height: 1.5; transform: rotate(2.5deg); transform-origin: 50% 100%; }
 .lp-sheet b { display: block; margin-bottom: 6px; font-size: 0.86rem; letter-spacing: 0.02em; }
 .lp-sheet p { margin-bottom: 18px; }
-.lp-signs { display: grid; gap: 12px; margin-top: 26px; font-size: 0.86rem; }
-.lp-sign { display: grid; grid-template-columns: 100px 1fr 126px; white-space: nowrap; align-items: end; gap: 10px; }
+.lp-signs { display: grid; gap: 12px; margin-top: 38px; font-size: 0.86rem; }
+.lp-sign { display: grid; grid-template-columns: 100px 1fr; white-space: nowrap; align-items: end; gap: 10px; }
 .lp-line { position: relative; height: 34px; border-bottom: 1.5px solid var(--ink); }
 .lp-line svg { position: absolute; left: 0; bottom: -6px; max-width: 100%; color: #23408f; }
 .lp-sign:last-child .lp-line { background: #ffdb90; }
+/* the pen, rendered by scripts/home-3d/objects.py: its point is at 8.8% / 82.7% of the picture */
+.last-page { --pen: 390px; --tip: 32px; }
+.lp-lift { position: absolute; left: calc(var(--tip) - 0.088 * var(--pen)); bottom: calc(7px - 0.104 * var(--pen)); width: var(--pen); transition: translate 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.lp-lift img { display: block; width: 100%; height: auto; transform-origin: 9% 83%; }
+/* going to check the contract takes the pen away from the line */
+.final-copy:has(.btn:hover, .btn:focus-visible) + .last-page .lp-lift { translate: 34px -26px; }
+.final-copy:has(.btn:hover, .btn:focus-visible) + .last-page .is-shade { translate: 52px 20px; }
 .final-h em { display: block; }
 
+@media (max-width: 1290px) {
+  .last-page { --pen: 340px; --tip: 20px; }
+}
 @media (max-width: 980px) {
   .hero-grid { grid-template-columns: 1fr; }
   .trap { display: block; min-height: 0; padding: 30px 0 34px; }
@@ -163,9 +173,9 @@
   .how-clause { padding: 22px 0; }
   .final-inner { grid-template-columns: 1fr; gap: 0; }
   .final-copy { padding-bottom: 12px; }
-  .last-page { width: 100%; max-width: 440px; height: 468px; padding: 36px 14px 0 0; }
+  .last-page { width: 100%; max-width: 440px; height: 478px; padding: 36px 14px 0 0; }
   .lp-sheet { padding-inline: 22px; transform: rotate(1.5deg); }
-  .lp-sign { grid-template-columns: 90px 1fr 114px; gap: 8px; font-size: 0.8rem; }
+  .last-page { --pen: 248px; --tip: 22px; }
   .lawbase-grid, .privacy-grid, .faq-grid { grid-template-columns: 1fr; gap: 36px; }
 }
 @media (max-width: 620px) {

@@ -1,7 +1,7 @@
-"""Renders the objects next to the three costly clauses on the home page.
+"""Renders the objects of the home page: three next to the costly clauses, a pen over the last page.
 
   pip install bpy==5.3.1 pillow   (Python 3.13, no Blender window needed)
-  python scripts/home-3d/objects.py [OUT_DIR] [--draft] [--only=keys|clock|coins]
+  python scripts/home-3d/objects.py [OUT_DIR] [--draft] [--only=keys|clock|coins|pen]
 
 The page is the wall behind each object, so a picture holds the object and the shadow it casts on
 the page. Parts that move on the page (the hands of the clock, every coin) are separate.
@@ -155,7 +155,8 @@ def shot(scene, path):
     return image
 
 
-def render(scene, name, width, quality=84):
+def render(scene, name, width, quality=84, apart=False):
+    """One picture of the object on its shadow, or with apart=True two: the page can lift the object."""
     walls = [o for o in scene.objects if o.name == 'wall']
     for o in walls:
         o.hide_render = True
@@ -164,6 +165,10 @@ def render(scene, name, width, quality=84):
         # The shadow alone: without the haze of the room, warm like the page, gone before the edge.
         # It is soft, so a small picture of it is enough.
         walls[0].hide_render = False
+        if apart:  # one lamp, so that the shadow has a side
+            scene.world.node_tree.nodes['Background'].inputs[1].default_value = 0.25
+            for lamp in [o for o in scene.objects if o.type == 'LIGHT'][1:]:
+                lamp.hide_render = True
         scene.render.resolution_percentage, scene.cycles.samples = 35, 48
         for o in scene.objects:
             if o.name != 'wall':
@@ -175,10 +180,13 @@ def render(scene, name, width, quality=84):
         edge = np.minimum(np.minimum(x, w - 1 - x) / (0.13 * w), np.minimum(y + 0.05 * h, h - 1 - y) / (0.1 * h)).clip(0, 1)
         a *= edge * edge * (3 - 2 * edge)
         shade = np.zeros((h, w, 4), np.uint8)
-        shade[..., :3] = (52, 42, 24)
+        shade[..., :3] = (14, 11, 8) if apart else (52, 42, 24)  # the pen also reaches over the black footer
         shade[..., 3] = (a * 255).round()
         shade = Image.fromarray(shade, 'RGBA').filter(ImageFilter.GaussianBlur(w / 160)).resize(image.size, Image.BICUBIC)
-        image = Image.alpha_composite(shade, image)
+        if apart:
+            shade.resize((width // 2, round(width / 2 * shade.height / shade.width)), Image.LANCZOS).save(out / f'{name}-shadow.webp', quality=70, alpha_quality=80, method=6)
+        else:
+            image = Image.alpha_composite(shade, image)
     image = image.resize((width, round(width * image.height / image.width)), Image.LANCZOS)
     image.save(out / f'{name}.webp', quality=quality, alpha_quality=80, method=6)
 
@@ -367,7 +375,94 @@ def coins():
     render(scene, 'coins-shadow', 280)
 
 
+def lathe(mat, profile, sides=128):
+    """A turned part around the Z axis. A profile is a list of (height, radius); smooth, with crisp steps."""
+    verts = [(r * math.cos(2 * math.pi * i / sides), r * math.sin(2 * math.pi * i / sides), z) for z, r in profile for i in range(sides)]
+    faces = [(k * sides + i, k * sides + (i + 1) % sides, (k + 1) * sides + (i + 1) % sides, (k + 1) * sides + i) for k in range(len(profile) - 1) for i in range(sides)]
+    faces += [tuple(range(sides))[::-1], tuple(range((len(profile) - 1) * sides, len(profile) * sides))]
+    mesh = bpy.data.meshes.new('lathe')
+    mesh.from_pydata(verts, [], faces)
+    o = bpy.data.objects.new('lathe', mesh)
+    bpy.context.collection.objects.link(o)
+    return done(o, mat, bevel=0.012)
+
+
+def curve(points, n=14):
+    """Smooth heights and radii between a few given ones."""
+    pts = [points[0], *points, points[-1]]
+    path = []
+    for a, b, c, d in zip(pts, pts[1:], pts[2:], pts[3:]):
+        for i in range(n):
+            t = i / n
+            path.append(tuple(0.5 * (2 * q + (r - p) * t + (2 * p - 5 * q + 4 * r - s) * t * t + (3 * q - p - 3 * r + s) * t ** 3) for p, q, r, s in zip(a, b, c, d)))
+    return [*path, points[-1]]
+
+
+def nib(mat, dark):
+    """A curved gold leaf: the point at the origin, the slit and the breather hole face the viewer."""
+    long, rows, cols, thick = 1.3, 80, 40, 0.022
+    half = lambda t: 0.012 + 0.29 * math.sin(min(t / 0.72, 1) * math.pi / 2) ** 1.55 - 0.05 * max(0, (t - 0.72) / 0.28) ** 2
+    bend = lambda t: 0.31 + 0.12 * (1 - t)
+    def at(t, v, lift=0.0):
+        r = bend(t)
+        a = v * half(t) / r
+        return ((r + lift) * math.sin(a), -(r + lift) * math.cos(a) + r - 0.24 * t ** 0.8, long * t)
+    verts = [at(i / rows, 2 * j / cols - 1) for i in range(rows + 1) for j in range(cols + 1)]
+    faces = [(i * (cols + 1) + j, i * (cols + 1) + j + 1, (i + 1) * (cols + 1) + j + 1, (i + 1) * (cols + 1) + j) for i in range(rows) for j in range(cols)]
+    mesh = bpy.data.meshes.new('nib')
+    mesh.from_pydata(verts, [], faces)
+    leaf = bpy.data.objects.new('nib', mesh)
+    bpy.context.collection.objects.link(leaf)
+    done(leaf, mat)
+    solid = leaf.modifiers.new('s', 'SOLIDIFY')
+    solid.thickness, solid.offset = thick, 0
+    def patch(points):
+        m = bpy.data.meshes.new('ink')
+        m.from_pydata(points, [], [tuple(range(len(points)))])
+        o = bpy.data.objects.new('ink', m)
+        o.data.materials.append(dark)
+        bpy.context.collection.objects.link(o)
+    lift, hole = thick / 2 + 0.003, 0.56
+    for i in range(40):  # the slit follows the leaf
+        a, b = 0.02 + (hole - 0.02) * i / 40, 0.02 + (hole - 0.02) * (i + 1) / 40
+        w = lambda t: 0.0075 / half(t)
+        patch([at(a, -w(a), lift), at(a, w(a), lift), at(b, w(b), lift), at(b, -w(b), lift)])
+    patch([at(hole + 0.05 * math.sin(k * math.pi / 16) / long, 0.05 * math.cos(k * math.pi / 16) / half(hole), lift) for k in range(32)])
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=0.024, location=(0, 0, 0.008))
+    done(bpy.context.object, mat)
+    # The feed under the leaf
+    bpy.ops.mesh.primitive_cone_add(radius1=0.03, radius2=0.2, depth=1.05, vertices=64, location=(0, 0.13, 0.86), rotation=(-0.02, 0, 0))
+    done(bpy.context.object, dark)
+
+
+def pen():
+    """A fountain pen held just above the page, its point at the lower left."""
+    scene = start(1500, 900, 7.4, look=(3.05, 0, 1.45))
+    wall()
+    gold, steel, black = metals()
+    lacquer = material('lacquer', (0.008, 0.0085, 0.011), 0.16, 0, 1.0)
+    before = set(scene.objects)
+    nib(gold, black)
+    lathe(lacquer, curve([(1.1, 0.28), (1.2, 0.305), (1.6, 0.32), (2.15, 0.36)]))
+    lathe(gold, [(2.13, 0.375), (2.15, 0.395), (2.23, 0.395), (2.25, 0.375)])
+    lathe(lacquer, curve([(2.24, 0.41), (2.9, 0.45), (4.2, 0.45), (5.6, 0.385), (6.35, 0.33)]))
+    lathe(gold, [(2.42, 0.42), (2.44, 0.446), (2.47, 0.446), (2.49, 0.42)])
+    lathe(gold, [(6.33, 0.335), (6.35, 0.352), (6.43, 0.352), (6.45, 0.335)])
+    lathe(gold, curve([(6.44, 0.3), (6.56, 0.29), (6.68, 0.2), (6.73, 0.03)]))
+    body = bpy.data.objects.new('pen', None)
+    scene.collection.objects.link(body)
+    for o in set(scene.objects) - before - {body}:
+        o.parent = body
+    # The far end comes towards the viewer; the point stays close to the page.
+    from mathutils import Matrix
+    body.matrix_world = Matrix.Translation((0, WALL - 0.12, 0)) @ Matrix.Rotation(math.radians(62), 4, 'Y') @ Matrix.Rotation(math.radians(13), 4, 'X') @ Matrix.Rotation(math.radians(-14), 4, 'Z') @ Matrix.Diagonal((0.82, 0.82, 1, 1))
+    bpy.context.view_layer.update()
+    p = world_to_camera_view(scene, scene.camera, body.matrix_world @ Vector((0, 0, 0)))
+    print('POINT %.4f %.4f' % (p.x, 1 - p.y))
+    render(scene, 'pen', 900, apart=True)
+
+
 only = [a[7:] for a in sys.argv if a.startswith('--only=')]
-for make in (keys, clock, coins):
+for make in (keys, clock, coins, pen):
     if not only or make.__name__ in only:
         make()
