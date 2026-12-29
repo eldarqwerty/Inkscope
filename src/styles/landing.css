@@ -130,8 +130,9 @@
 .final { background: var(--night); color: white; }
 .final-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 40px clamp(32px, 5vw, 72px); }
 .final-copy { align-self: center; padding-block: clamp(56px, 6vw, 88px); }
-.final-h { font-size: clamp(2.6rem, 6.2vw, 5.4rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 34px; }
-.final-h:lang(kk) { font-size: clamp(2.3rem, 4.6vw, 4rem); line-height: 1.08; }
+.final-h { font-size: clamp(2.3rem, 5.4vw, 4.7rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 34px; }
+.final-h:lang(ru) { font-size: clamp(2.15rem, 4.9vw, 4.4rem); }
+.final-h:lang(kk) { font-size: clamp(2rem, 4.6vw, 4.1rem); line-height: 1.08; }
 .final-micro { margin-top: 18px; font-size: 0.92rem; color: #aeafb6; }
 /* the sheet comes out from behind the footer line */
 .last-page { align-self: end; height: 452px; padding-top: 52px; }

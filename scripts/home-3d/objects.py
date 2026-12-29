@@ -181,7 +181,7 @@ def render(scene, name, width, quality=84, apart=False):
         edge = np.minimum(np.minimum(x, w - 1 - x) / (0.13 * w), np.minimum(y + 0.05 * h, h - 1 - y) / (0.1 * h)).clip(0, 1)
         a *= edge * edge * (3 - 2 * edge)
         shade = np.zeros((h, w, 4), np.uint8)
-        shade[..., :3] = (14, 11, 8) if apart else (52, 42, 24)  # the pen also reaches over the black footer
+        shade[..., :3] = (6, 6, 8) if apart else (52, 42, 24)  # the pen shadow has the colour of the footer, unseen beside the sheet
         shade[..., 3] = (a * 255).round()
         shade = Image.fromarray(shade, 'RGBA').filter(ImageFilter.GaussianBlur(w / 160)).resize(image.size, Image.BICUBIC)
         if apart:

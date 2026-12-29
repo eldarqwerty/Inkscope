@@ -292,7 +292,7 @@ function FinalCta() {
     <section className="final">
       <div className="wrap final-inner">
         <div className="final-copy">
-          <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
+          <h2 className="h2 final-h">{t('final.a')} <em>{t('final.b')}</em></h2>
           <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
           <p className="final-micro">{t('hero.micro')}</p>
         </div>
