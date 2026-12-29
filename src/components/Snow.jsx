@@ -60,7 +60,7 @@ export default function Snow() {
     const sprites = { dark: SHAPES.map(b => crystal(COLORS.dark, b)), light: SHAPES.map(b => crystal(COLORS.light, b)) };
     const flakes = [], bursts = [];
     let from = null;                  // where the pointer was, so that a quick move misses nothing
-    let w = 0, h = 0, raf = 0, last = 0;
+    let w = 0, h = 0, raf = 0, last = 0, scrolled = window.scrollY;
 
     const make = top => {
       const radius = between(3.5, 7);
@@ -101,6 +101,19 @@ export default function Snow() {
       raf = requestAnimationFrame(frame);
       const step = Math.min(3, (now - (last || now)) / 16.7);   // the same speed on a 60 and a 144 Hz screen
       last = now;
+      // The flakes hang over the page, not over the screen: scrolling carries them along,
+      // and those that leave at one edge come back at the other.
+      const moved = window.scrollY - scrolled;
+      scrolled += moved;
+      if (moved) {
+        const span = h + 70;
+        for (const f of flakes) {
+          const y = f.y - moved + 60;
+          if (y < 0 || y > span) f.x = Math.random() * w;
+          f.y = ((y % span) + span) % span - 60;
+        }
+        for (const b of bursts) b.y -= moved;
+      }
       const dark = [...document.querySelectorAll(DARK)].map(el => el.getBoundingClientRect()).filter(r => r.bottom > 0 && r.top < h);
       const under = y => (dark.some(r => y > r.top && y < r.bottom) ? 'dark' : 'light');
       const strength = (f, kind) => (kind === 'dark' ? f.opacity : Math.min(1, f.opacity * 1.2));
