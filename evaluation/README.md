@@ -46,9 +46,19 @@ Results on 29 December 2026:
 
 Only the first and third rows say something about new contracts. The author of the rules wrote the questions, clauses and labels, and no lawyer has reviewed them.
 
-`GEMINI_API_KEY=... node scripts/score-ai.mjs 50` sends labelled fictional contracts through the full check with the real model. It has not been run on the version with the law search yet.
+`GEMINI_API_KEY=... node scripts/score-ai.mjs 50` sends labelled fictional contracts through the full check with the real model. With `--site` it checks a deployed version.
 
-The version before the law search was measured on the live site on 29 December 2026 with 19 fictional contracts, one per category (`--site`, seed 9001). The model answered 15. It rejected three real contracts as unreadable and timed out on one. In the 15 answers it found 30 of 34 planted risks (88%). Counting the unanswered contracts as missed, it found 30 of 46 (65%). The sample is small and the contracts come from our own templates.
+The live site on 29 December 2026, model gemini-3.5-flash-lite, one run each:
+
+| Check | Before the law search | With the law search |
+| --- | --- | --- |
+| 19 fictional contracts, one per category: answered by the model | 15 | 19 |
+| Planted risks found by the model, unanswered counted as missed | 30 of 46 (65%) | 44 of 46 (96%) |
+| Same with fixed rules (tuned on these templates) | not measured | 46 of 46 |
+| Clauses in new wording (`scripts/score-clauses.mjs`): found by the model | not measured | 58 of 79 (73%), 11 of the misses come from one timeout |
+| Fair clauses in new wording marked by mistake | not measured | 1 of 37 |
+
+For the 34 formal clauses the model found 28. The rules as they were before tuning found 25, and only one clause was missed by both, so 33 of 34 is the fairest estimate of the two together. The rules have since been corrected on these clauses, so a new estimate needs new clauses. The samples are small, a repeated run can differ, and no lawyer has reviewed the labels.
 
 Run `node scripts/build-law-base.mjs` to download the acts again and rebuild `server/law/laws.json`. The file stores the date of each edition. The texts come from adilet.zan.kz.
 
