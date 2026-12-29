@@ -37,3 +37,34 @@ const patterns = [
 export function redact(text) {
   return patterns.reduce((str, pattern) => str.replace(pattern, '[•••]'), text);
 }
+
+// ---------- Text read from a photo ----------
+// Reading a photo glues, splits or misspells names, so the patterns above miss some of them.
+// Here a name is found by its place: before "(далее — Работник)" and on the signature line.
+const ROLES = 'Наймодател|Нанимател|Арендодател|Арендатор|Работник|Работодател|За[её]мщик|Займодав|Заимодав|Кредитор|Покупател|Продав|Заказчик|Исполнител|Подрядчик|Жұмыскер|Қызметкер|Жұмыс беруші|Қарыз алушы|Қарыз беруші|Жалға алушы|Жалға беруші|Жалдаушы';
+const COMPANY = /(?:ТОО|ЖШС|АО\b|АҚ|МФО|МҚҰ|ИП|ЖК|ОО\b|«|"|“)/u;
+const HERE = '\\(\\s*(?:далее|бұдан әрі|именуем)';
+const beforeRole = new RegExp(`(^|[\\s,;.-])([${UP}][\\p{L}.,'’-]*[\\s.,:]*(?:(?:[${UP}][\\p{L}.,'’-]*|\\p{Ll}[.,])[\\s.,:]*){0,4})(?=${HERE})`, 'gmu');
+const signature = new RegExp(`^([^\\p{L}\\n]{0,4}(?:${ROLES})[\\p{L}]{0,3})(?=[^\\p{L}\\d]|[${UP}])([^\\n]{2,70})$`, 'gimu');
+// "ИвановИ. И.", "Иванов. И. И.", "Иванов .И. И."
+const glued = new RegExp(`${NOT_L}[${UP}][\\p{L}]{2,}(?:-[${UP}][${LO}]+)?[ .,:]{0,3}[${UP}][.,]\\s?[${UP}](?:[.,]|${END_L})`, 'gu');
+const street = new RegExp(`${NOT_L}(?:(?:ул|пр|мкр|пер)[.,]?\\s*["'«“][^,;\\n]{0,40}|(?:ул|мкр)\\.\\s*[\\p{L}\\d-]{3,}(?:[ \\t]+[${UP}][\\p{L}-]+)?)`, 'giu');
+
+// A clause also starts with "Работник обязан…" or "Работник - не вправе…". A signature has
+// a capitalised name after the role and no ordinary words.
+function isSignature(rest) {
+  const words = rest.match(/\p{L}+/gu) || [];
+  return !COMPANY.test(rest) && words.length > 0 && words.length <= 6
+    && /^\p{Lu}/u.test(words[0]) && !words.some(word => /^\p{Ll}{3,}/u.test(word));
+}
+const besideRole = new RegExp(`${NOT_L}(?!және[ \\t])([\\p{L}-]{3,})[ \\t]+\\[•••\\](?=\\s*${HERE})`, 'giu');
+
+export function redactScan(text) {
+  const out = text
+    .replace(beforeRole, (all, start, name) => (COMPANY.test(name) ? all : `${start}[•••] `))
+    .replace(signature, (all, role, rest) => (isSignature(rest) ? `${role}: [•••]` : all))
+    .replace(glued, '[•••]')
+    .replace(street, '[•••]');
+  // A surname read without its capital letter, next to initials that are already hidden.
+  return redact(out).replace(besideRole, (all, name) => (COMPANY.test(name) ? all : '[•••]'));
+}

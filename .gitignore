@@ -5,3 +5,4 @@ dist-static/
 .env.*
 !.env.example
 evaluation/contracts*/
+public/ocr/

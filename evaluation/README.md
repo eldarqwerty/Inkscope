@@ -108,3 +108,17 @@ Run `node scripts/make-contracts.mjs 200 evaluation/contracts-youth 2027 youth` 
 The wording comes from templates and the labels have not been reviewed by a lawyer. Use the files to test software and find missed clauses. They do not replace the 30 real contracts above, and results on them are not evidence of legal accuracy.
 
 Run `python3 scripts/render-contracts.py <contracts> <fonts> <output>` to turn them into page images. It needs Pillow, numpy and a folder of `.ttf` fonts with Cyrillic, including `LiberationSans-Regular.ttf`. Five quality levels cover a clean page, a scan, a photocopy, a phone photo and a poor phone photo. `images.jsonl` records the font, quality and effects of every contract, so results can be compared by condition. The damage is simulated and does not replace a check on real photos.
+
+## Reading photos in the browser
+
+Photos are read on the device with Tesseract (Russian and Kazakh models). 75 fictional contracts that were not used for tuning, 15 per quality level, printed fonts only, run in Node with the same models and similar light correction:
+
+| Quality | Words right | Numbers right |
+| --- | --- | --- |
+| clean | 98.5% | 97.9% |
+| scan | 97.7% | 99.2% |
+| photo | 97.2% | 93.0% |
+| copy | 95.1% | 98.1% |
+| poor | 86.2% | 91.1% |
+
+10 of the 75 pages were refused because the reader was not confident enough. In the 65 accepted ones the fixed rules found 126 of the 130 risks they find in the exact text, and a surname or street stayed visible in 3 contracts. These are rendered pages, not real phone photos. Handwriting is read badly.

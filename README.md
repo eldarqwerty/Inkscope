@@ -29,7 +29,7 @@ Two more examples cover a [4,500 ₸ loan fee](https://inkscope-kz.vercel.app/en
 
 ```mermaid
 flowchart TD
-  input["Text, PDF or photo in the browser"] --> prep["Mask text or manually cover sensitive image areas"]
+  input["Text, PDF or photo in the browser"] --> prep["Read photos on the device, mask the text, show it to the user"]
   prep -->|User submits| api["Express API on Vercel"]
   api -->|Prepared content| ai["Google Gemini API, Mistral as a backup"]
   ai -->|Proposed findings and excerpts| verify["Server checks article IDs and financial inputs"]
@@ -40,7 +40,7 @@ flowchart TD
 
 | What to inspect | Implementation and limits |
 | --- | --- |
-| Sources | The [law base](server/law/search.js) stores the official texts of eight acts, 1,757 articles in total. For every clause the server searches the 792 of them that can apply to contracts between private parties, and gives the model up to 24 matches together with the relevant entries of our [25 explained references](shared/kzLaw.js). The model can cite only the IDs it was given. We wrote those 25 explanations and compared them with the official text by hand. The other articles are shown as extracts without our explanation, and no lawyer has reviewed the base. An allowed ID can still point to an inapplicable rule. Photos and scans are read into text first and then go through the same steps. If reading fails, the model looks at the pages directly with the 25 references only. |
+| Sources | The [law base](server/law/search.js) stores the official texts of eight acts, 1,757 articles in total. For every clause the server searches the 792 of them that can apply to contracts between private parties, and gives the model up to 24 matches together with the relevant entries of our [25 explained references](shared/kzLaw.js). The model can cite only the IDs it was given. We wrote those 25 explanations and compared them with the official text by hand. The other articles are shown as extracts without our explanation, and no lawyer has reviewed the base. An allowed ID can still point to an inapplicable rule. Photos and scans are read into text [in the browser](src/lib/readPhoto.js) with Tesseract and then go through the same steps. A page that is read badly is refused. |
 | Missed risks | [Fixed rules](shared/riskRules.js) add common risks that the model did not mark. They read Russian text only. If the model does not answer, the report is built from the rules and the law search, and says so. |
 | Evidence | [Quote matching](shared/evidence.js) tolerates whitespace and typography differences. For text submissions, the API removes unmatched excerpts and marks linked claims as uncertain. Compare scan and photo excerpts with the original yourself. |
 | Calculations | [Financial terms](shared/impact.js) require numeric evidence. The model identifies the terms. Code checks the inputs and calculates the amounts. An omitted result can mean insufficient evidence. |
@@ -51,7 +51,7 @@ flowchart TD
 
 Use fictional documents for demonstrations. Avoid personal, confidential or restricted material.
 
-- The browser masks common identifiers in text and readable PDFs. Users must cover sensitive areas in photos and scanned pages manually. [Masking](shared/privacy.js) can miss details.
+- Photos and PDFs are read in the browser and are never uploaded. The browser masks common identifiers in the text and shows it before sending. [Masking](shared/privacy.js) can miss details, so users can edit the text.
 - Live analysis sends the prepared content through the [API](server/index.js) to Gemini, or to Mistral when Gemini is busy or out of quota. Each follow-up resends the relevant content. Processing may take place outside Kazakhstan.
 - The app processes uploaded files in memory for the request. [Optional history](src/lib/history.js) saves up to 20 reports, including available source text, in the browser. Other users of that browser profile could read them.
 - Read the [privacy notice](https://inkscope-kz.vercel.app/en/privacy) and [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [Mistral terms](https://legal.mistral.ai/terms), including age and data-use restrictions, before planning a deployment.

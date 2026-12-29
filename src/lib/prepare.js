@@ -1,47 +1,10 @@
-// Prepares uploads in the browser so personal data can be removed before anything
-// leaves the device:
-// - images are re-encoded (drops EXIF metadata such as GPS location) and can get
-//   black boxes drawn over names, IINs, addresses and signatures;
-// - a PDF with a text layer becomes plain text and goes through redact();
-// - a scanned PDF becomes page images that can be masked like photos.
+// Prepares files in the browser so that only text without personal data leaves the device:
+// - a photo is read here (readPhoto.js);
+// - a PDF with a text layer becomes plain text;
+// - a scanned PDF becomes page images that are read like photos.
 import { redact } from '../../shared/privacy.js';
 
 const MAX_SIDE = 2200;
-const QUALITY = 0.85;
-
-const baseName = name => name.replace(/\.[^.]+$/, '');
-
-async function toBitmap(source) {
-  return createImageBitmap(source, { imageOrientation: 'from-image' });
-}
-
-function canvasFor(w, h) {
-  const scale = Math.min(1, MAX_SIDE / Math.max(w, h));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(w * scale);
-  canvas.height = Math.round(h * scale);
-  return canvas;
-}
-
-function toJpeg(canvas, name) {
-  return new Promise((resolve, reject) => canvas.toBlob(blob => blob
-    ? resolve(new File([blob], baseName(name) + '.jpg', { type: 'image/jpeg' }))
-    : reject(new Error('encode')), 'image/jpeg', QUALITY));
-}
-
-// Re-encode an image, optionally with black boxes. Boxes are fractions of width/height.
-export async function cleanImage(file, boxes = []) {
-  const bmp = await toBitmap(file);
-  const canvas = canvasFor(bmp.width, bmp.height);
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
-  bmp.close?.();
-  ctx.fillStyle = '#000';
-  for (const b of boxes) ctx.fillRect(b.x * canvas.width, b.y * canvas.height, b.w * canvas.width, b.h * canvas.height);
-  return toJpeg(canvas, file.name);
-}
 
 let pdfjs;
 async function loadPdfjs() {
@@ -64,7 +27,7 @@ function readable(text) {
   return letters / compact.length > 0.75;
 }
 
-// Returns { text } for a PDF with a usable text layer, otherwise { images: File[] }.
+// Returns { text } for a PDF with a usable text layer, otherwise { images: Blob[] }.
 export async function preparePdf(file, maxPages) {
   const lib = await loadPdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
@@ -93,14 +56,10 @@ export async function preparePdf(file, maxPages) {
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       await page.render({ canvasContext: ctx, canvas, viewport }).promise;
-      images.push(await toJpeg(canvas, `${baseName(file.name)}-${i}`));
+      images.push(await new Promise(done => canvas.toBlob(done, 'image/png')));
     }
     return { images, pages: doc.numPages };
   } finally {
     doc.destroy();
   }
-}
-
-export function textFile(text, name) {
-  return new File([text], baseName(name) + '.txt', { type: 'text/plain' });
 }

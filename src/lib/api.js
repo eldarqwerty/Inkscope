@@ -1,13 +1,10 @@
 import { authHeaders, localUsage, base as API } from './profile.js';
 import { redact } from '../../shared/privacy.js';
-import { shrinkImage } from './shrink.js';
 
 // API base can point to a separately hosted backend (e.g. frontend on a static host
 // that never sleeps, API on Render). Empty = same origin.
 
 export const STATIC = import.meta.env.VITE_STATIC === '1';
-// Total upload budget per check. Vercel's free plan rejects requests over ~4.5 MB.
-export const MAX_UPLOAD_BYTES = Number(import.meta.env.VITE_MAX_UPLOAD_MB || 20) * 1024 * 1024;
 
 function staticError() {
   const err = new Error('static');
@@ -39,23 +36,6 @@ function netError() {
   return err;
 }
 
-async function uploadBody(files) {
-  const ready = await Promise.all((files || []).map(shrinkImage));
-  const total = ready.reduce((n, f) => n + f.size, 0);
-  if (total > MAX_UPLOAD_BYTES) {
-    const err = new Error('file_too_large');
-    err.code = 'file_too_large';
-    throw err;
-  }
-  const fd = new FormData();
-  // Original filenames can contain a full name or ID number.
-  ready.forEach((file, index) => {
-    const suffix = file.type === 'image/jpeg' ? 'jpg' : 'txt';
-    fd.append('files', file, `document-${index + 1}.${suffix}`);
-  });
-  return fd;
-}
-
 // The server first sends what its fixed rules found, then the full report, one JSON per line.
 async function readReport(res, onEarly) {
   if (!/ndjson/.test(res.headers.get('content-type') || '')) return parse(res);
@@ -76,10 +56,10 @@ async function readReport(res, onEarly) {
   throw Object.assign(new Error(last?.error || 'network'), { code: last?.error || 'network' });
 }
 
-export async function analyzeContract({ files, text, lang, jurisdiction, signal, onEarly }) {
+export async function analyzeContract({ text, lang, jurisdiction, signal, onEarly }) {
   if (STATIC) throw staticError();
-  const fd = await uploadBody(files);
-  if (text) fd.append('text', text);
+  const fd = new FormData();
+  fd.append('text', text);
   fd.append('lang', lang);
   fd.append('jurisdiction', jurisdiction);
   let res;
@@ -94,14 +74,13 @@ export async function analyzeContract({ files, text, lang, jurisdiction, signal,
   return result;
 }
 
-export async function askContract({ question, lang, contractText, files, jurisdiction }) {
+export async function askContract({ question, lang, contractText, jurisdiction }) {
   if (STATIC) throw staticError();
-  // A photo that was already read needs no second upload.
-  const body = await uploadBody(contractText ? [] : files);
+  const body = new FormData();
   body.append('question', redact(question));
   if (jurisdiction) body.append('jurisdiction', jurisdiction);
   body.append('lang', lang);
-  if (contractText) body.append('contractText', redact(contractText));
+  body.append('contractText', redact(contractText));
   let res;
   try {
     res = await fetch(`${API}/api/ask`, { method: 'POST', headers: await authHeaders(), body });

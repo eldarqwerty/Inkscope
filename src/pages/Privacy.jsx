@@ -8,8 +8,8 @@ const PAID = import.meta.env.VITE_AI_TIER === 'paid';
 const CONTENT = {
   en: [
     ['Lease builder', 'Filling the form from a description sends that description to Google Gemini, or to the backup AI below. Leave personal details out. Other fields and the editable draft are processed in your browser.'],
-    ['What we receive', 'We receive your submission, language and jurisdiction. The comparison and calculator run locally.'],
-    ['What happens to your file', 'Our server processes your file for the current request. It does not save it to disk or a database.'],
+    ['What we receive', 'We receive the text of the contract, language and jurisdiction. The comparison and calculator run locally.'],
+    ['What happens to your file', 'Photos and PDFs are read in your browser. The file itself is not sent to us or to the AI. The browser hides names, IINs, phones and addresses in the text and shows you the result before you send it. It can miss something, so look through the text. Our server processes the text for the current request and does not save it to disk or a database.'],
     ['Who else sees it', PAID
       ? 'To analyse the contract, its content is sent to Google\'s Gemini API. inkscope uses the paid API tier, under which Google does not use your content to train its models; Google may keep request logs for a limited time to detect abuse.'
       : `To analyse the contract, its content is sent to Google's Gemini API. While inkscope is a free prototype it uses Gemini's free tier, under which Google may use submitted content to improve its products, and trained reviewers may read it. Before uploading, cover your IIN, ID and card numbers: inkscope doesn't need them to check the terms.`],
@@ -21,8 +21,8 @@ const CONTENT = {
   ],
   ru: [
     ['Конструктор договора', 'В режиме заполнения по описанию текст запроса отправляется в Google Gemini или запасному ИИ (о нём ниже). Не включай личные данные в запрос. Остальные поля и редактируемый документ обрабатываются в браузере.'],
-    ['Что мы получаем', 'Мы получаем отправленный текст или файл, выбор языка и юрисдикции. Сравнение и калькулятор работают в браузере.'],
-    ['Что происходит с файлом', 'Сервер обрабатывает файл в рамках текущего запроса. На диск и в базу данных мы его не записываем.'],
+    ['Что мы получаем', 'Мы получаем текст договора, выбор языка и юрисдикции. Сравнение и калькулятор работают в браузере.'],
+    ['Что происходит с файлом', 'Фото и PDF читаются в твоём браузере. Сам файл не отправляется ни нам, ни ИИ. Браузер скрывает в тексте имена, ИИН, телефоны и адреса и показывает результат до отправки. Что-то он может пропустить, поэтому просмотри текст. Сервер обрабатывает текст в рамках текущего запроса и не записывает его на диск и в базу данных.'],
     ['Кто ещё его видит', PAID
       ? 'Для анализа содержимое договора передаётся в Google Gemini API. inkscope использует платный тариф API, по условиям которого Google не обучает модели на твоих данных; Google может хранить журналы запросов ограниченное время для защиты от злоупотреблений.'
       : `Для анализа содержимое договора передаётся в Google Gemini API. Пока inkscope — бесплатный прототип, он использует бесплатный тариф Gemini, по условиям которого Google может использовать отправленные данные для улучшения своих продуктов, а их могут читать специально обученные проверяющие. Перед загрузкой закрой ИИН, номер удостоверения и карты: для проверки условий они не нужны.`],
@@ -34,8 +34,8 @@ const CONTENT = {
   ],
   kk: [
     ['Шарт құрастыру', 'Сипаттама бойынша толтырғанда сұрау мәтіні Google Gemini-ге немесе төмендегі қосалқы ЖИ-ге жіберіледі. Жеке деректерді жазбаңыз. Басқа өрістер және құжат жобасы браузерде өңделеді.'],
-    ['Біз не аламыз', 'Жіберілген файл немесе мәтін, тіл мен заң таңдауы алынады. Салыстыру және есептеу браузерде орындалады.'],
-    ['Файлмен не болады', 'Сервер файлды ағымдағы сұрау кезінде өңдейді. Файл дискіге немесе дерекқорға жазылмайды.'],
+    ['Біз не аламыз', 'Шарттың мәтіні, тіл мен заң таңдауы алынады. Салыстыру және есептеу браузерде орындалады.'],
+    ['Файлмен не болады', 'Фото мен PDF браузеріңізде оқылады. Файлдың өзі бізге де, ЖИ-ге де жіберілмейді. Браузер мәтіндегі аты-жөнді, ЖСН-ді, телефон мен мекенжайды жасырып, нәтижесін жібермес бұрын көрсетеді. Ол бірдеңені өткізіп алуы мүмкін, сондықтан мәтінді қарап шығыңыз. Сервер мәтінді ағымдағы сұрау кезінде өңдейді, дискіге немесе дерекқорға жазбайды.'],
     ['Оны тағы кім көреді', PAID
       ? 'Талдау үшін шарттың мазмұны Google Gemini API-ге жіберіледі. inkscope API-дің ақылы тарифін пайдаланады, оның шарттары бойынша Google сіздің деректеріңізбен модельдерін оқытпайды; Google теріс пайдаланудан қорғау үшін сұрау журналдарын шектеулі уақыт сақтауы мүмкін.'
       : `Талдау үшін шарттың мазмұны Google Gemini API-ге жіберіледі. inkscope тегін прототип болып тұрғанда Gemini-дің тегін тарифін пайдаланады, оның шарттары бойынша Google жіберілген деректерді өз өнімдерін жақсарту үшін пайдалана алады, оларды арнайы оқытылған тексерушілер оқуы мүмкін. Жүктеу алдында ЖСН, жеке куәлік және карта нөмірлерін жабыңыз: шарт талаптарын тексеру үшін олар қажет емес.`],

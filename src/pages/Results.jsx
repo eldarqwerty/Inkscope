@@ -156,7 +156,7 @@ function Missing({ a }) {
   );
 }
 
-function Ask({ a, attachments }) {
+function Ask({ a }) {
   const labels = useLabels();
   const { t } = useI18n();
   const [q, setQ] = useState('');
@@ -169,7 +169,7 @@ function Ask({ a, attachments }) {
     setMsgs(m => [...m, { role: 'user', text }]);
     setBusy(true);
     try {
-      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText, files: attachments, jurisdiction: a.jurisdiction });
+      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText, jurisdiction: a.jurisdiction });
       setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote, lawId: res.lawRefId, law: res.law }]);
     } catch (e) {
       const offline = ['network', 'ai_not_configured', 'ai_key_invalid', 'static'].includes(e.code);
@@ -182,7 +182,6 @@ function Ask({ a, attachments }) {
   return (
     <section className="ask">
       <h2 className="rep-h">{t('res.ask')}</h2>
-      {attachments?.length > 0 && <p className="small muted">{labels('', 'С каждым вопросом файлы повторно отправляются ИИ. Они доступны только в этом открытом отчёте.', 'Each question resends the files to the AI. Attachments are available only in this open report.', 'Әр сұрақпен бірге файлдар ЖИ сервисіне қайта жіберіледі. Олар тек осы ашық есепте қолжетімді.')}</p>}
       <div className="ask-chips">
         {[1, 2, 3].map(i => (
           <button key={i} type="button" className="chip" onClick={() => send(t(`res.ask.q${i}`))} disabled={busy}>{t(`res.ask.q${i}`)}</button>
@@ -208,7 +207,7 @@ function Ask({ a, attachments }) {
   );
 }
 
-export default function Results({ analysis: a, onBack, attachments, still, onFull }) {
+export default function Results({ analysis: a, onBack, still, onFull }) {
   const { t, lang } = useI18n();
   const [copied, copy] = useCopy();
   const labels = useLabels();
@@ -279,7 +278,6 @@ export default function Results({ analysis: a, onBack, attachments, still, onFul
 
       {a.local && <p className="note-sample">{labels('', 'Отвечала модель на этом компьютере. Она слабее онлайн-версии, поэтому перечитай договор сам.', 'A model on this computer answered. It is weaker than the online one, so read the contract yourself too.', 'Осы компьютердегі модель жауап берді. Ол онлайн нұсқадан әлсіз, сондықтан шартты өзіңіз де оқып шығыңыз.')}</p>}
 
-      {a.local && a.fromPhoto && <p className="error" role="alert">{labels('', 'Локальная модель часто неверно читает фото, даже чёткие. Сравни каждый пункт с бумагой или вставь текст договора.', 'The local model often misreads photos, even sharp ones. Compare every clause with the paper or paste the contract text.', 'Жергілікті модель фотоны, тіпті анық болса да, жиі қате оқиды. Әр тармақты қағазбен салыстырыңыз немесе шарт мәтінін қойыңыз.')}</p>}
 
       {a.fromPhoto && <p className="note-sample">{labels('', 'Текст прочитан с фото. Сверь суммы и даты с оригиналом.', 'The text was read from your photo. Check the sums and dates against the original.', 'Мәтін фотодан оқылды. Сомалар мен күндерді түпнұсқамен салыстырыңыз.')}{a.sourceText.includes('[?]') && labels('', ' Знак [?] стоит там, где прочитать не удалось.', ' [?] marks what could not be read.', ' [?] белгісі оқылмаған жерді көрсетеді.')}</p>}
 
@@ -357,7 +355,7 @@ export default function Results({ analysis: a, onBack, attachments, still, onFul
         </details>
         <details><summary>{labels('', 'Посчитать расходы вручную', 'Count the costs by hand', 'Шығынды қолмен есептеу')}</summary><Costs /></details>
       </div>
-      {a.sourceText?.length >= 40 || attachments?.length ? <Ask a={a} attachments={attachments} /> : <p className="muted">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
+      {a.sourceText?.length >= 40 ? <Ask a={a} /> : <p className="muted">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
       </>}
       <p className="disclaimer">{t('res.disclaimer')}</p>
     </div>
