@@ -7,6 +7,7 @@ import { useI18n } from '../i18n.jsx';
 import { useRouter } from '../lib/router.jsx';
 import { analyzeContract, warmUp, STATIC, MAX_UPLOAD_BYTES } from '../lib/api.js';
 import { loadHistory, saveToHistory, removeFromHistory, clearHistory } from '../lib/history.js';
+import { whole } from '../lib/text.js';
 import { scrollTop } from '../lib/motion.js';
 import { SAMPLES, SAMPLE_ORDER, sampleAnalysis } from '../samples.js';
 import Results from './Results.jsx';
@@ -28,6 +29,7 @@ function Input({ onResult, onSample, history, setHistory }) {
   const [tab, setTab] = useState('file');
   const [items, setItems] = useState([]);
   const files = items.map(item => item.file);
+  const texts = items.filter(item => item.kind === 'text');
   const [preparing, setPreparing] = useState(false);
   const [editing, setEditing] = useState(null);
   const [warned, setWarned] = useState(false);
@@ -36,6 +38,7 @@ function Input({ onResult, onSample, history, setHistory }) {
   const [error, setError] = useState('');
   const [errorDetail, setErrorDetail] = useState('');
   const [remember, setRemember] = useState(false);
+  const [settings, setSettings] = useState(false);
   const tooLong = tab === 'text' && text.trim().length > TEXT_LIMIT;
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -44,6 +47,8 @@ function Input({ onResult, onSample, history, setHistory }) {
   const abortRef = useRef(null);
 
   const [local, setLocal] = useState(false);
+
+  const empty = tab === 'file' ? !items.length : !text.trim();
 
   useEffect(() => () => abortRef.current?.abort(), []);
   useEffect(() => { warmUp().then(setLocal); }, []);
@@ -134,141 +139,124 @@ function Input({ onResult, onSample, history, setHistory }) {
       {editing !== null && items[editing] && <MaskEditor file={items[editing].file} onCancel={() => setEditing(null)}
         onDone={(file, count) => { setItems(list => list.map((it, i) => i === editing ? { ...it, file, masked: it.masked || count > 0 } : it)); setEditing(null); setWarned(false); }} />}
       <div className="scan-main">
-        <div className="card scan-card">
-          <div className="seg" role="tablist">
-            <button type="button" role="tab" aria-selected={tab === 'file'} className={tab === 'file' ? 'is-on' : ''} onClick={() => setTab('file')}>{t('scan.tab.file')}</button>
-            <button type="button" role="tab" aria-selected={tab === 'text'} className={tab === 'text' ? 'is-on' : ''} onClick={() => setTab('text')}>{t('scan.tab.text')}</button>
-          </div>
+        <div className="scan-tabs" role="tablist" aria-label={t('scan.h1')}>
+          {['file', 'text'].map(id => (
+            <button key={id} type="button" role="tab" id={`tab-${id}`} aria-controls="scan-panel" aria-selected={tab === id} onClick={() => setTab(id)}>{t(`scan.tab.${id}`)}</button>
+          ))}
+        </div>
 
+        <div className="scan-panel" id="scan-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
           {tab === 'file' ? (<>
-            <div
-              className={`drop ${drag ? 'is-drag' : ''}`}
-              onDragOver={e => { e.preventDefault(); setDrag(true); }}
-              onDragLeave={() => setDrag(false)}
-              onDrop={e => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}
-              onClick={() => fileRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              onKeyDown={e => (e.key === 'Enter' || e.key === ' ') && fileRef.current?.click()}
-            >
-              <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5M12 18v-6m-3 3 3-3 3 3" />
-              </svg>
-              <strong>{t('scan.drop.h')}</strong>
-              <span className="muted small drop-mouse">{t('scan.drop.p')}</span>
-              <span className="muted small drop-touch">{t('scan.drop.touch')}</span>
-              <span className="btn btn-ink btn-sm">{t('scan.drop.btn')}</span>
-              <input ref={fileRef} disabled={preparing} type="file" hidden multiple accept="image/*,.pdf,.txt,.heic,.heif,application/pdf,text/plain"
-                onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
-            </div>
-            {/* Phones only: a plain one-photo field asks for the rear camera directly. */}
-            <button type="button" className="btn btn-ghost take-photo" disabled={preparing} onClick={() => cameraRef.current?.click()}>{l('', 'Сфотографировать страницу', 'Take a photo of a page', 'Бетті суретке түсіру')}</button>
+            {files.length > 0 && (
+              <ul className="files">
+                {items.map((item, i) => (
+                  <li key={`${item.source}-${i}`}>
+                    <span className="files-name">{item.label}</span>
+                    <span className={`files-state ${item.kind === 'text' || item.masked ? 'is-safe' : ''}`}>{
+                      item.kind === 'text' ? l('', 'Проверь скрытие данных в тексте', 'Review the masked text', 'Жасырылған мәтінді тексеріңіз')
+                      : item.masked ? l('', 'Данные закрашены', 'Data covered', 'Деректер боялды')
+                      : l('', 'Данные не закрашены', 'Data not covered', 'Деректер боялмаған')}<span className="files-size">, {fmtSize(item.file.size).replace(' ', '\u00a0')}</span></span>
+                    {item.kind === 'image' && <button type="button" disabled={preparing} className="linkbtn" onClick={() => setEditing(i)}>{item.masked ? l('', 'Закрасить ещё', 'Cover more', 'Тағы бояу') : l('', 'Скрыть данные', 'Hide data', 'Деректерді жасыру')}</button>}
+                    <button type="button" className="iconbtn" disabled={preparing} aria-label={`${t('scan.remove')}: ${item.label}`} onClick={() => { setItems(items.filter((_, j) => j !== i)); setWarned(false); }}>×</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {items.length < MAX_FILES && (
+              <div
+                className={`drop ${drag ? 'is-drag' : ''} ${files.length ? 'is-more' : ''}`}
+                onDragOver={e => { e.preventDefault(); setDrag(true); }}
+                onDragLeave={() => setDrag(false)}
+                onDrop={e => { e.preventDefault(); setDrag(false); addFiles(e.dataTransfer.files); }}
+                onClick={() => fileRef.current?.click()}
+              >
+                {!files.length && <>
+                  <strong>{t('scan.drop.h')}</strong>
+                  <p className="drop-mouse">{t('scan.drop.p')}</p>
+                  <p className="drop-touch">{t('scan.drop.touch')}</p>
+                </>}
+                <div className="drop-actions">
+                  <button type="button" className={`btn ${files.length ? 'btn-ghost' : 'btn-ink'}`} disabled={preparing}>{files.length ? t('scan.drop.more') : t('scan.drop.btn')}</button>
+                  {/* Phones only: a plain one-photo field asks for the rear camera directly. */}
+                  <button type="button" className="btn btn-ghost take-photo" disabled={preparing} onClick={e => { e.stopPropagation(); cameraRef.current?.click(); }}>{l('', 'Сфотографировать', 'Take a photo', 'Суретке түсіру')}</button>
+                </div>
+              </div>
+            )}
+            {/* Outside the drop zone: their own clicks must not open the dialog again. */}
+            <input ref={fileRef} disabled={preparing} type="file" hidden multiple accept="image/*,.pdf,.txt,.heic,.heif,application/pdf,text/plain"
+              onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
             <input ref={cameraRef} disabled={preparing} type="file" hidden accept="image/*" capture="environment"
               onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
-          </>) : (
-            <div className="paste">
-              <textarea aria-label={t('scan.tab.text')} aria-invalid={tooLong} value={text} onChange={e => setText(e.target.value)} placeholder={t('scan.paste.ph')} rows={12} />
-              <span className="paste-count mono">{text.trim().length.toLocaleString()} / {TEXT_LIMIT.toLocaleString()} {t('scan.chars')}</span>
-            </div>
-          )}
-
-          {tab === 'text' ? <>
-            <p className="small muted">{l('mask')}</p>
-            {text && !tooLong && <details className="masked"><summary>{l('preview')}</summary><pre>{redact(text.trim())}</pre></details>}
-            <p className="small muted">{l('', 'По вставленному тексту можно задать вопросы после проверки.', 'Paste text to ask follow-up questions after the check.', 'Тексеруден кейін сұрақ қою үшін мәтінді енгізіңіз.')}</p>
-            {jurisdiction === 'KZ' && !tooLong && text.trim() && <RuleChecks text={text} showEmpty />}
-          </> : <p className="small muted">{l('fileWarn')}</p>}
-          {preparing && <p className="small muted" role="status">{l('', 'Готовим файлы…', 'Preparing files…', 'Файлдар дайындалуда…')}</p>}
-          {tab === 'file' && items.some(i => i.kind === 'text') && <details className="masked"><summary>{l('preview')}</summary><pre>{items.filter(i => i.kind === 'text').map(i => i.text).join('\n\n')}</pre></details>}
-          {tab === 'file' && files.length > 0 && (
-            <ul className="files">
-              {files.map((f, i) => (
-                <li key={`${f.name}-${i}`}>
-                  <span className="files-n mono">{String(i + 1).padStart(2, '0')}</span>
-                  <span className="files-name">{items[i].label}
-                    <span className={`files-state small ${items[i].kind === 'text' || items[i].masked ? 'is-safe' : ''}`}>{
-                      items[i].kind === 'text' ? l('', 'Проверь скрытие данных в тексте', 'Review the masked text', 'Жасырылған мәтінді тексеріңіз')
-                      : items[i].masked ? l('', '✓ Данные закрашены', '✓ Data covered', '✓ Деректер боялды')
-                      : l('', 'Данные не закрашены', 'Data not covered', 'Деректер боялмаған')}</span>
-                  </span>
-                  {items[i].kind === 'image' && <button type="button" disabled={preparing} className="textbtn" onClick={() => setEditing(i)}>{items[i].masked ? l('', 'Ещё', 'More', 'Тағы') : l('', 'Скрыть данные', 'Hide data', 'Деректерді жасыру')}</button>}
-                  <span className="muted small mono">{fmtSize(f.size)}</span>
-                  <button type="button" className="iconbtn" disabled={preparing} aria-label={t('scan.remove')} onClick={() => { setItems(items.filter((_, j) => j !== i)); setWarned(false); }}>×</button>
-                </li>
-              ))}
-            </ul>
-          )}
-
-          <div className="scan-opts">
-            <div className="opt">
-              <span className="opt-label">{t('scan.opt.law')}</span>
-              <div className="seg seg-sm">
-                <button type="button" className={jurisdiction === 'KZ' ? 'is-on' : ''} onClick={() => setJurisdiction('KZ')}>{t('scan.opt.kz')}</button>
-                <button type="button" className={jurisdiction === 'OTHER' ? 'is-on' : ''} onClick={() => setJurisdiction('OTHER')}>{t('scan.opt.other')}</button>
-              </div>
-            </div>
-          </div>
-
-          <label className="remember small">
-            <input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />
-            {t('scan.remember')}
-          </label>
-          {tooLong && <p className="error" role="alert">{t('err.text_too_long')}</p>}
-          {warned && <p className="error" role="alert">{l('', 'На некоторых фото личные данные не закрашены. Нажми «Скрыть данные» или «Проверить» ещё раз, чтобы отправить как есть.', 'Some photos still show personal data. Tap “Hide data”, or press Check again to send them as they are.', 'Кейбір фотода жеке деректер боялмаған. «Деректерді жасыру» батырмасын басыңыз немесе бар күйінде жіберу үшін «Тексеру» батырмасын қайта басыңыз.')}</p>}
-          {error && (
-            <p className="error" role="alert">
-              {error}
-              {errorDetail && <small className="error-detail mono">{errorDetail}</small>}
-            </p>
-          )}
-
-          <div className="scan-go">
-            <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy || tooLong || preparing}>{t('scan.go')}</button>
-            <span className="muted small">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
-              {local ? l('', 'Договор проверит модель на этом компьютере. В интернет он не уйдёт.', 'A model on this computer checks the contract. It does not go online.', 'Шартты осы компьютердегі модель тексереді. Ол интернетке жіберілмейді.') : t('scan.privacy')}
-            </span>
-          </div>
+            {preparing && <p role="status">{l('', 'Готовим файлы…', 'Preparing files…', 'Файлдар дайындалуда…')}</p>}
+            {texts.length > 0 && <details className="masked"><summary>{l('preview')}</summary><pre>{texts.map(i => i.text).join('\n\n')}</pre></details>}
+          </>) : (<>
+            <textarea aria-label={t('scan.tab.text')} aria-invalid={tooLong} value={text} onChange={e => { setText(e.target.value); setError(''); }} placeholder={t('scan.paste.ph')} rows={8} />
+            {text.trim() && <p className="paste-count">{text.trim().length.toLocaleString('ru-RU')} / {TEXT_LIMIT.toLocaleString('ru-RU')} {t('scan.chars')}</p>}
+            {text.trim() && !tooLong && <details className="masked"><summary>{l('preview')}</summary><p>{l('mask')}</p><pre>{redact(text.trim())}</pre></details>}
+          </>)}
         </div>
+
+        <p className="scan-privacy">
+          {local ? l('', 'Договор проверит модель на этом компьютере. В интернет он не уйдёт.', 'A model on this computer checks the contract. It does not go online.', 'Шартты осы компьютердегі модель тексереді. Ол интернетке жіберілмейді.')
+            : tab === 'file' ? t('scan.privacy') : t('scan.privacy.text')}
+        </p>
+
+        {tooLong && <p className="error" role="alert">{t('err.text_too_long')}</p>}
+        {warned && !error && <p className="error" role="alert">{l('', 'На некоторых фото личные данные не закрашены. Нажми «Скрыть данные» или «Проверить» ещё раз, чтобы отправить как есть.', 'Some photos still show personal data. Tap “Hide data”, or press Check again to send them as they are.', 'Кейбір фотода жеке деректер боялмаған. «Деректерді жасыру» батырмасын басыңыз немесе бар күйінде жіберу үшін «Тексеру» батырмасын қайта басыңыз.')}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+            {errorDetail && <small className="error-detail mono">{errorDetail}</small>}
+          </p>
+        )}
+
+        <div className="scan-go">
+          <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy || tooLong || preparing || empty} aria-describedby={empty ? 'scan-hint' : undefined}>{t('scan.go')}</button>
+          <p>
+            {jurisdiction === 'KZ' ? t('scan.law.kz') : t('scan.law.other')}{remember && ` ${t('scan.willSave')}`}{' '}
+            <button type="button" className="linkbtn" aria-expanded={settings} aria-controls="scan-settings" onClick={() => setSettings(!settings)}>{t('scan.settings')}</button>
+          </p>
+        </div>
+        {empty && <p className="scan-hint" id="scan-hint">{t('scan.hint')}</p>}
+
+        <div className="scan-settings" id="scan-settings" hidden={!settings}>
+          <fieldset>
+            <legend>{t('scan.opt.law')}</legend>
+            {[['KZ', 'kz'], ['OTHER', 'other']].map(([value, key]) => (
+              <label key={value}><input type="radio" name="law" checked={jurisdiction === value} onChange={() => setJurisdiction(value)} />{t(`scan.opt.${key}`)}</label>
+            ))}
+          </fieldset>
+          <label><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />{t('scan.remember')}</label>
+        </div>
+
+        {tab === 'text' && jurisdiction === 'KZ' && !tooLong && text.trim() && <RuleChecks text={text} showEmpty />}
       </div>
 
       <aside className="scan-side">
-        <div className="card side-card">
-          <p className="side-h">{t('scan.samples')}</p>
-          <div className="side-samples">
-            {SAMPLE_ORDER.map(id => (
-              <button key={id} type="button" className="side-sample" onClick={() => onSample(id)}>
-                <span className={`side-ico ico-${id}`} aria-hidden="true" />
-                <span>
-                  <strong>{t(`sample.${id}`)}</strong>
-                  <span className="muted small mono">{t(`sample.${id}.d`)}</span>
-                </span>
-                <span className="side-count mono">{SAMPLES[id].flags.length}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="card side-card">
+        <h2>{t('scan.samples')}</h2>
+        <ul>
+          {SAMPLE_ORDER.map(id => (
+            <li key={id}>
+              <button type="button" className="linkbtn" onClick={() => onSample(id)}>{t(`sample.${id}`)}</button>
+              <p>{whole(t(`sample.${id}.d`))}</p>
+            </li>
+          ))}
+        </ul>
+        {history.length > 0 && <>
           <div className="side-row">
-            <p className="side-h">{t('scan.history')}</p>
-            {history.length > 0 && <button type="button" className="textbtn" onClick={() => setHistory(clearHistory())}>{t('scan.history.clear')}</button>}
+            <h2>{t('scan.history')}</h2>
+            <button type="button" className="linkbtn" onClick={() => setHistory(clearHistory())}>{t('scan.history.clear')}</button>
           </div>
-          {history.length === 0 ? (
-            <p className="muted small">{t('scan.history.empty')}</p>
-          ) : (
-            <ul className="hist">
-              {history.map(h => (
-                <li key={h.id}>
-                  <button type="button" className="hist-open" onClick={() => onResult({ analysis: h.analysis })}>
-                    <strong>{h.analysis.summary?.title || h.label}</strong>
-                    <span className="muted small mono">{new Date(h.createdAt).toLocaleDateString()} · {h.analysis.flags?.length || 0} ⚑</span>
-                  </button>
-                  <button type="button" className="iconbtn" disabled={preparing} aria-label={t('scan.remove')} onClick={() => setHistory(removeFromHistory(h.id))}>×</button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+          <ul className="hist">
+            {history.map(h => (
+              <li key={h.id}>
+                <button type="button" className="linkbtn" onClick={() => onResult({ analysis: h.analysis })}>{whole(h.analysis.summary?.title || h.label)}</button>
+                <p>{new Date(h.createdAt).toLocaleDateString('ru-RU')}</p>
+                <button type="button" className="iconbtn" disabled={preparing} aria-label={`${t('scan.remove')}: ${h.analysis.summary?.title || h.label}`} onClick={() => setHistory(removeFromHistory(h.id))}>×</button>
+              </li>
+            ))}
+          </ul>
+        </>}
       </aside>
     </div>
   );
@@ -306,7 +294,6 @@ export default function Scan() {
         <div hidden={Boolean(state.loading)}>
         <header className="page-head">
           <h1 className="h1">{t('scan.h1')}</h1>
-          <p className="lead">{t('scan.sub')}</p>
           {STATIC && <p className="note-sample">{t('scan.staticBanner')}</p>}
         </header>
         <Input
