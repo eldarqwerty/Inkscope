@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import HeroDoc from '../components/HeroDoc.jsx';
 import SplitReveal from '../components/SplitReveal.jsx';
+import Reveal from '../components/Reveal.jsx';
+import CountUp from '../components/CountUp.jsx';
 import { isHolidaySeason } from '../lib/season.js';
 import CheckedOn from '../components/CheckedOn.jsx';
 import { Link } from '../lib/router.jsx';
@@ -132,32 +134,43 @@ function How() {
 
 function LawBase() {
   const { t, lang } = useI18n();
-  const rows = [LAW_COUNTS.stored, LAW_COUNTS.searched, LAW_COUNTS.explained, 0];
+  const ids = Object.keys(LAW_REFS);
+  // Each chip opens the full act on the official site. The second copy only exists for the endless loop.
+  const makeRow = copy => ids.map(id => (
+    <a
+      className="lb-item" key={`${copy}-${id}`}
+      href={lawUrl(id, lang)} target="_blank" rel="noreferrer"
+      aria-hidden={copy ? true : undefined} tabIndex={copy ? -1 : undefined}
+    >
+      <span className="mono">{lawLabel(id, lang)}</span>
+      {LAW_REFS[id].title[lang] || LAW_REFS[id].title.en}
+      <svg className="lb-ext" width="11" height="11" viewBox="0 0 12 12" aria-hidden="true"><path d="M3.5 2.5h6v6M9.5 2.5 2.5 9.5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+    </a>
+  ));
   return (
     <section className="section lawbase" id="law">
       <div className="wrap lawbase-grid">
         <div>
-          <h2 className="h2">{t('law.h2a')} {t('law.h2b')}</h2>
-          <p className="lead">{t('law.short')}</p>
+          <p className="kicker kicker-light">{t('law.kicker')}</p>
+          <SplitReveal className="h2 h2-light">
+            {t('law.h2a')} <em>{t('law.h2b')}</em>
+          </SplitReveal>
+          <p className="lead lead-light">{t('law.p')}</p>
+          <p className="lb-note">{t('law.note')}</p>
+          <p className="lb-acts mono">
+            {Object.values(ACTS).map(a => a.name[lang] || a.name.en).join(' · ')}
+          </p>
         </div>
-        <dl className="lb-rows">
-          {rows.map((n, i) => (
-            <div key={i}><dt>{t(`law.row${i + 1}`)}</dt><dd>{n.toLocaleString('ru-RU')}</dd></div>
+        <Reveal className="lb-stats">
+          {['acts', 'stored', 'searched', 'explained'].map((key, i) => (
+            <div className="lb-stat" data-reveal key={key}><CountUp to={LAW_COUNTS[key]} className="lb-num" /><span>{t(`law.stat${i + 1}`)}</span></div>
           ))}
-        </dl>
-        <details className="lb-more">
-          <summary>{t('law.more')}</summary>
-          <p>{t('law.p')}</p>
-          <p>{t('law.note')}</p>
-          <p>{Object.values(ACTS).map(a => a.name[lang] || a.name.en).join(', ')}.</p>
-          <ul>
-            {Object.keys(LAW_REFS).map(id => (
-              <li key={id}><a className="src-link" href={lawUrl(id, lang)} target="_blank" rel="noreferrer">{lawLabel(id, lang)}</a> {LAW_REFS[id].title[lang] || LAW_REFS[id].title.en}</li>
-            ))}
-          </ul>
-          <p><CheckedOn />, {LAW_BASE_CHECKED_ON}</p>
-        </details>
+        </Reveal>
       </div>
+      <div className="marquee" aria-label={t('law.kicker')}>
+        <div className="marquee-track">{makeRow(0)}{makeRow(1)}</div>
+      </div>
+      <p className="wrap lb-checked mono"><CheckedOn /> · {LAW_BASE_CHECKED_ON}</p>
     </section>
   );
 }
@@ -226,7 +239,7 @@ function FinalCta() {
     <section className="final">
       <div className="wrap final-inner">
         <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
-        <Link to="/scan" className="btn btn-ink btn-lg">{t('hero.cta')} <Arrow /></Link>
+        <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
       </div>
     </section>
   );
