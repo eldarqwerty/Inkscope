@@ -121,13 +121,13 @@ export default function Revision({ analysis }) {
           : <p>{l('', 'Слишком много изменений. Сверь вручную.', 'Too many changes. Compare manually.', 'Өзгерістер тым көп. Қолмен тексеріңіз.')}</p>}
       </details>}
       {!STATIC && <details>
-        <summary>{l('', 'Проверить новые риски с Gemini', 'Check for new risks with Gemini', 'Gemini арқылы жаңа тәуекелдерді тексеру')}</summary>
+        <summary>{l('', 'Проверить новые риски с ИИ', 'Check for new risks with AI', 'ЖИ арқылы жаңа тәуекелдерді тексеру')}</summary>
         <p className="review-note">{l('', 'Это ещё одна проверка. Удали оставшиеся личные данные в редакторе выше. Будет отправлен только этот текст.',
           'This uses another check. Remove any remaining personal details in the editor above. Only this text will be sent.',
           'Бұл қосымша тексеру. Жоғарыдағы редакторда қалған жеке деректерді алып тастаңыз. Тек осы мәтін жіберіледі.')}</p>
         <pre className="review-diff">{masked}</pre>
         <button className="btn btn-ink btn-sm" disabled={masked.length < 40 || masked.length > TEXT_LIMIT} onClick={analyze}>
-          {busy ? '…' : l('', 'Отправить в Gemini', 'Send to Gemini', 'Gemini-ге жіберу')}</button>
+          {busy ? '…' : l('', 'Отправить ИИ', 'Send to the AI', 'ЖИ-ге жіберу')}</button>
         {error && <p role="alert">{error}</p>}
         {report && <div role="status">
           <h3>{newVersion}</h3><p>{report.summary.overview}</p>

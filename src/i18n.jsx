@@ -57,7 +57,7 @@ const STR = {
 
     'priv.h2': "Where does your contract go?",
     'priv.1': 'Our server processes your document for the current request.',
-    'priv.2': "Google Gemini processes the document. Remove personal details first.",
+    'priv.2': "Google Gemini, or Mistral as a backup, processes the document. Remove personal details first.",
     'priv.3': 'Your history stays in this browser. Clear it any time.',
     'priv.4': 'No sign-up required, no ads, no tracking cookies.',
     'priv.more': 'Read the full privacy note',
@@ -97,8 +97,8 @@ const STR = {
     'scan.go': 'Check contract',
     'scan.focus': 'Best at leases, job contracts and microloans. Other contracts get fewer findings.',
     'scan.quality': 'A PDF with selectable text is read best. For photos: good light, no shadows or blur, the whole page in the frame.',
-    'scan.privacy': 'Google Gemini will receive the document. Cover names, IINs and addresses on photos and scans. In text PDFs we mask them ourselves.',
-    'scan.privacy.text': 'Google Gemini will receive the text. We mask IINs, phones, names and addresses, but check what is left.',
+    'scan.privacy': 'Google Gemini, or Mistral as a backup, will receive the document. Cover names, IINs and addresses on photos and scans. In text PDFs we mask them ourselves.',
+    'scan.privacy.text': 'Google Gemini, or Mistral as a backup, will receive the text. We mask IINs, phones, names and addresses, but check what is left.',
     'scan.drop.more': 'Add more',
     'scan.law.kz': 'Law: Kazakhstan.',
     'scan.law.other': 'Law: another country.',
@@ -123,7 +123,7 @@ const STR = {
     'sample.loan.d': 'Shymkent, 150 000 ₸ for 30 days',
 
     'load.h': 'Reading the fine print…',
-    'load.slow': 'Usually under a minute. Longer when Google AI is busy.',
+    'load.slow': 'Usually under a minute. Longer when the AI is busy.',
     'load.elapsed': 'Elapsed time',
     'load.tip': 'While you wait',
     'load.tip1': 'For most jobs, probation can last no more than 3 months.',
@@ -192,7 +192,7 @@ const STR = {
     'err.ollama_photo': 'The local model could not read the photo. Paste the text or choose a model that sees images.',
     'err.ollama_off': 'Ollama is not running. Open the Ollama app and try again.',
     'err.ollama_model': 'The local model is not downloaded. Run ollama pull while you are online.',
-    'err.ai_busy': 'Google AI is overloaded right now. Wait a minute and try again.',
+    'err.ai_busy': 'The AI is overloaded right now. Wait a minute and try again.',
     'err.timeout': 'That took too long. Try fewer pages or paste the text.',
     'err.unreadable': 'We could not read a contract in this file. Try a clearer photo or paste the text.',
     'err.ai_not_configured': 'The server has no AI key yet. Samples still work.',
@@ -211,7 +211,7 @@ const STR = {
     'scan.staticBanner': 'Preview version: try the three sample contracts. Checking your own file works on the full deployed version.',
 
     'privacy.h1': 'Privacy, in plain words',
-    'privacy.updated': 'Last updated: 14 December 2026',
+    'privacy.updated': 'Last updated: 29 December 2026',
   },
 
   ru: {
@@ -266,7 +266,7 @@ const STR = {
 
     'priv.h2': "Кто увидит договор?",
     'priv.1': 'Сервер обрабатывает договор в рамках текущего запроса.',
-    'priv.2': "Документ обрабатывает Google Gemini. Заранее убери личные данные.",
+    'priv.2': "Документ обрабатывает Google Gemini или запасной ИИ Mistral. Заранее убери личные данные.",
     'priv.3': 'История остаётся в этом браузере. Удалить можно в любой момент.',
     'priv.4': 'Без обязательной регистрации, рекламы и отслеживающих cookie.',
     'priv.more': 'Подробнее о приватности',
@@ -306,8 +306,8 @@ const STR = {
     'scan.go': 'Проверить',
     'scan.focus': 'Лучше всего проверяем аренду жилья, работу и микрокредиты. В других договорах найдём меньше.',
     'scan.quality': 'Точнее всего читается PDF, где текст можно выделить. Если это фото, снимай при хорошем свете: без теней и размытия, вся страница в кадре.',
-    'scan.privacy': 'Документ получит Google Gemini. На фото и сканах закрась ФИО, ИИН и адрес, из PDF с текстом уберём их сами.',
-    'scan.privacy.text': 'Текст получит Google Gemini. ИИН, телефоны, ФИО и адреса скроем сами, но проверь, что осталось.',
+    'scan.privacy': 'Документ получит Google Gemini или запасной ИИ Mistral. На фото и сканах закрась ФИО, ИИН и адрес, из PDF с текстом уберём их сами.',
+    'scan.privacy.text': 'Текст получит Google Gemini или запасной ИИ Mistral. ИИН, телефоны, ФИО и адреса скроем сами, но проверь, что осталось.',
     'scan.drop.more': 'Добавить ещё',
     'scan.law.kz': 'Закон: Казахстан.',
     'scan.law.other': 'Закон: другая страна.',
@@ -332,7 +332,7 @@ const STR = {
     'sample.loan.d': 'Шымкент, 150 000 ₸ на 30 дней',
 
     'load.h': 'Читаем мелкий шрифт…',
-    'load.slow': 'Обычно меньше минуты. Дольше, если сервис Google перегружен.',
+    'load.slow': 'Обычно меньше минуты. Дольше, если ИИ перегружен.',
     'load.elapsed': 'Время проверки',
     'load.tip': 'Пока ждёшь',
     'load.tip1': 'Для большинства работ испытательный срок — не больше 3 месяцев.',
@@ -401,7 +401,7 @@ const STR = {
     'err.ollama_photo': 'Локальная модель не смогла прочитать фото. Вставь текст или выбери модель, которая видит картинки.',
     'err.ollama_off': 'Ollama не запущена. Открой приложение Ollama и попробуй ещё раз.',
     'err.ollama_model': 'Локальная модель не скачана. Выполни ollama pull, пока есть интернет.',
-    'err.ai_busy': 'Сервис Google AI сейчас перегружен. Подожди минуту и попробуй ещё раз.',
+    'err.ai_busy': 'ИИ сейчас перегружен. Подожди минуту и попробуй ещё раз.',
     'err.timeout': 'Слишком долго. Попробуй меньше страниц или вставь текст.',
     'err.unreadable': 'Не удалось прочитать договор. Попробуй чёткое фото или вставь текст.',
     'err.ai_not_configured': 'На сервере ещё нет ключа AI. Примеры работают.',
@@ -420,7 +420,7 @@ const STR = {
     'scan.staticBanner': 'Демо-версия: попробуй три примера договоров. Проверка своего файла работает в полной версии с сервером.',
 
     'privacy.h1': 'Приватность простыми словами',
-    'privacy.updated': 'Обновлено: 14 декабря 2026',
+    'privacy.updated': 'Обновлено: 29 декабря 2026',
   },
 
   kk: {
@@ -475,7 +475,7 @@ const STR = {
 
     'priv.1': 'Сервер құжатты ағымдағы сұрау аясында өңдейді.',
     'priv.h2': "Шартты кім көреді?",
-    'priv.2': "Құжатты Google Gemini өңдейді. Алдымен жеке деректерді өшіріңіз.",
+    'priv.2': "Құжатты Google Gemini немесе қосалқы Mistral ЖИ өңдейді. Алдымен жеке деректерді өшіріңіз.",
     'priv.3': 'Тарих осы браузерде қалады. Кез келген уақытта өшіруге болады.',
     'priv.4': 'Міндетті тіркеусіз, жарнамасыз, бақылайтын cookie-сіз.',
     'priv.more': 'Құпиялылық туралы толығырақ',
@@ -515,8 +515,8 @@ const STR = {
     'scan.go': 'Тексеру',
     'scan.focus': 'Тұрғын үй жалдау, еңбек және микрокредит шарттарын жақсы тексереміз. Басқа шарттардан азырақ табамыз.',
     'scan.quality': 'Мәтінін белгілеуге болатын PDF ең дәл оқылады. Фото болса, жарық жерде түсіріңіз: көлеңкесіз, анық, бет толық көрінсін.',
-    'scan.privacy': 'Құжатты Google Gemini алады. Фото мен сканда аты-жөн, ЖСН және мекенжайды бояңыз, мәтінді PDF-те оларды өзіміз жасырамыз.',
-    'scan.privacy.text': 'Мәтінді Google Gemini алады. ЖСН, телефон, аты-жөн мен мекенжайды өзіміз жасырамыз, бірақ не қалғанын тексеріңіз.',
+    'scan.privacy': 'Құжатты Google Gemini немесе қосалқы Mistral ЖИ алады. Фото мен сканда аты-жөн, ЖСН және мекенжайды бояңыз, мәтінді PDF-те оларды өзіміз жасырамыз.',
+    'scan.privacy.text': 'Мәтінді Google Gemini немесе қосалқы Mistral ЖИ алады. ЖСН, телефон, аты-жөн мен мекенжайды өзіміз жасырамыз, бірақ не қалғанын тексеріңіз.',
     'scan.drop.more': 'Тағы қосу',
     'scan.law.kz': 'Заң: Қазақстан.',
     'scan.law.other': 'Заң: басқа ел.',
@@ -541,7 +541,7 @@ const STR = {
     'sample.loan.d': 'Шымкент, 30 күнге 150 000 ₸',
 
     'load.h': 'Ұсақ әріптерді оқып жатырмыз…',
-    'load.slow': 'Әдетте бір минуттан аз. Google қызметі бос болмаса, ұзағырақ.',
+    'load.slow': 'Әдетте бір минуттан аз. ЖИ бос болмаса, ұзағырақ.',
     'load.elapsed': 'Өткен уақыт',
     'load.tip': 'Күтіп тұрғанда',
     'load.tip1': 'Жұмыстардың көбінде сынақ мерзімі 3 айдан аспауы керек.',
@@ -610,7 +610,7 @@ const STR = {
     'err.ollama_photo': 'Жергілікті модель фотоны оқи алмады. Мәтінді қойыңыз немесе суретті көретін модельді таңдаңыз.',
     'err.ollama_off': 'Ollama іске қосылмаған. Ollama қолданбасын ашып, қайталаңыз.',
     'err.ollama_model': 'Жергілікті модель жүктелмеген. Интернет барда ollama pull орындаңыз.',
-    'err.ai_busy': 'Google AI қызметі қазір шамадан тыс жүктелген. Бір минут күтіп, қайталаңыз.',
+    'err.ai_busy': 'ЖИ қазір шамадан тыс жүктелген. Бір минут күтіп, қайталаңыз.',
     'err.timeout': 'Тым ұзақ болды. Азырақ бет жіберіңіз немесе мәтінді қойыңыз.',
     'err.unreadable': 'Шартты оқу мүмкін болмады. Анық фото жіберіңіз немесе мәтінді қойыңыз.',
     'err.ai_not_configured': 'Серверде әлі AI кілті жоқ. Мысалдар жұмыс істейді.',

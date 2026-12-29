@@ -31,7 +31,7 @@ Two more examples cover a [4,500 ₸ loan fee](https://inkscope-kz.vercel.app/en
 flowchart TD
   input["Text, PDF or photo in the browser"] --> prep["Mask text or manually cover sensitive image areas"]
   prep -->|User submits| api["Express API on Vercel"]
-  api -->|Prepared content| ai["Google Gemini API"]
+  api -->|Prepared content| ai["Google Gemini API, Mistral as a backup"]
   ai -->|Proposed findings and excerpts| verify["Server checks article IDs and financial inputs"]
   verify -->|Also matches quotes when source text is available| report["Report in the browser"]
   report --> local["Calculate scenarios and compare revisions locally"]
@@ -45,16 +45,16 @@ flowchart TD
 | Evidence | [Quote matching](shared/evidence.js) tolerates whitespace and typography differences. For text submissions, the API removes unmatched excerpts and marks linked claims as uncertain. Compare scan and photo excerpts with the original yourself. |
 | Calculations | [Financial terms](shared/impact.js) require numeric evidence. The model identifies the terms. Code checks the inputs and calculates the amounts. An omitted result can mean insufficient evidence. |
 | Revisions | [Local edits](shared/revision.js) require a unique excerpt for automatic replacement. Readers can review the differences and download proposals. |
-| Without Gemini | The three prepared examples, [local employment rules](shared/rules.js), manual lease drafting, the calculator and version comparison remain available. New AI reports, follow-up answers and extracting lease terms from a description require Gemini. |
+| Without AI | The three prepared examples, [local employment rules](shared/rules.js), manual lease drafting, the calculator and version comparison remain available. New AI reports, follow-up answers and extracting lease terms from a description require Gemini or the [backup model](server/mistral.js), which is asked when Gemini is busy or out of quota. |
 
 ## Privacy and limits
 
 Use fictional documents for demonstrations. Avoid personal, confidential or restricted material.
 
 - The browser masks common identifiers in text and readable PDFs. Users must cover sensitive areas in photos and scanned pages manually. [Masking](shared/privacy.js) can miss details.
-- Live analysis sends the prepared content through the [API](server/index.js) to Gemini. Each follow-up resends the relevant content. Processing may take place outside Kazakhstan.
+- Live analysis sends the prepared content through the [API](server/index.js) to Gemini, or to Mistral when Gemini is busy or out of quota. Each follow-up resends the relevant content. Processing may take place outside Kazakhstan.
 - The app processes uploaded files in memory for the request. [Optional history](src/lib/history.js) saves up to 20 reports, including available source text, in the browser. Other users of that browser profile could read them.
-- Read the [privacy notice](https://inkscope-kz.vercel.app/en/privacy) and [Gemini API terms](https://ai.google.dev/gemini-api/terms), including age and data-use restrictions, before planning a deployment.
+- Read the [privacy notice](https://inkscope-kz.vercel.app/en/privacy) and [Gemini API terms](https://ai.google.dev/gemini-api/terms) and [Mistral terms](https://legal.mistral.ai/terms), including age and data-use restrictions, before planning a deployment.
 
 ## Evidence and open questions
 

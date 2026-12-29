@@ -18,6 +18,7 @@ import { addMissedRisks, findRisks } from '../shared/riskRules.js';
 import { reviewFlags } from './law/fit.js';
 import { lawDetails, lawsForPrompt, retrieveLaws, searchLaws } from './law/search.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
+import { mistralEnabled, mistralJson, mistralModel, mistralReads } from './mistral.js';
 import { firstAnswer } from './race.js';
 import { ollamaEnabled, ollamaJson, ollamaModel, ollamaOnly } from './ollama.js';
 
@@ -208,7 +209,7 @@ let onlineAgainAt = 0;
 const localReplies = new WeakSet();
 async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_MS, patience = PATIENCE_MS.think) {
   if (!ollamaEnabled()) return callOnline(systemInstruction, parts, schema, budget, patience);
-  if (!ollamaOnly() && (process.env.GEMINI_API_KEY || alemEnabled()) && Date.now() >= onlineAgainAt) {
+  if (!ollamaOnly() && (process.env.GEMINI_API_KEY || alemEnabled() || mistralEnabled()) && Date.now() >= onlineAgainAt) {
     try {
       return await callOnline(systemInstruction, parts, schema, budget, patience);
     } catch (err) {
@@ -230,11 +231,14 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
     usedModel.set(out, alemModel());
     return out;
   }
-  getAi();
+  // Another company's model, for when Google is busy or its free quota is used up.
+  const backup = mistralEnabled() && mistralReads(parts) ? mistralModel() : '';
+  const google = Boolean(process.env.GEMINI_API_KEY) || !backup;
+  if (google) getAi();
   const deadline = Date.now() + budget;
-  const configured = [PRIMARY_MODEL, lastGoodModel, FALLBACK_MODEL].filter(m => m && !badModels.has(m));
-  const queue = [...new Set(configured)];
-  let discoveryDone = false;
+  const configured = google ? [PRIMARY_MODEL, lastGoodModel, FALLBACK_MODEL] : [backup];
+  const queue = [...new Set(configured.filter(m => m && !badModels.has(m)))];
+  let discoveryDone = !google;
   const addDiscovered = async () => {
     discoveryDone = true;
     const found = await discoverModels();
@@ -244,7 +248,8 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
     // family (all Flash), so Flash-Lite or Pro often still answer.
     const of = kind => found.filter(m => rankModel(m)[0] === kind);
     const [flash, lite, pro] = [of(3), of(2), of(1)];
-    for (const m of [lite[0], flash[0], flash[1], LATEST_ALIAS, pro[0]]) if (m && !queue.includes(m) && !badModels.has(m)) queue.push(m);
+    // The backup comes third: two busy families mean that Google as a whole is busy.
+    for (const m of [lite[0], flash[0], backup, flash[1], LATEST_ALIAS, pro[0]]) if (m && !queue.includes(m) && !badModels.has(m)) queue.push(m);
   };
   if (!queue.length) await addDiscovered();
 
@@ -258,7 +263,7 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
   const rested = model => (tiredUntil.get(model) || 0) <= Date.now();
   const next = async () => {
     if (deadline - Date.now() < 6000) return undefined;
-    if (!discoveryDone && !queue.some(m => !tried.has(m))) await addDiscovered();
+    if (!discoveryDone && !queue.some(m => !tried.has(m) && rested(m))) await addDiscovered();
     const ready = queue.filter(m => !tried.has(m) || turns.has(m));
     const model = ready.find(rested) || ready[0];
     if (!model) return undefined;
@@ -268,18 +273,30 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
     if (pause > 0) await new Promise(r => setTimeout(r, pause));
     return model;
   };
-  const { model: winner, out, err: lastErr } = await firstAnswer({
+  let googleErr;
+  const { model: winner, out, err } = await firstAnswer({
     next,
     patience,
     // The next step of the same check does not wait for this model again.
     silent: rest,
-    ask: (model, stop) => generateJson(model, systemInstruction, parts, schema, Math.min(40000, deadline - Date.now() - 500), stop),
+    ask: async (model, stop) => {
+      const time = Math.min(40000, deadline - Date.now() - 500);
+      if (model !== backup) return generateJson(model, systemInstruction, parts, schema, time, stop);
+      await reserveCall();
+      return mistralJson(systemInstruction, parts, schema, time, stop);
+    },
     failed: async (model, err) => {
       if (err.code === 'rate_limited') return true;
       console.warn(`[inkscope] ${model} failed:`, err?.status || '', err?.code || '');
       // A bad key fails the same way on every model. Anything else (busy, timeout, model
       // retired or renamed, odd output) is worth a try on the next model.
-      if (isKeyError(err)) return true;
+      if (model !== backup) googleErr = err;
+      if (isKeyError(err)) {
+        if (!backup) return true;
+        discoveryDone = true;
+        queue.splice(0, queue.length, ...(tried.has(backup) ? [] : [backup]));
+        return false;
+      }
       if (isMissingModel(err)) { badModels.add(model); if (model === lastGoodModel) lastGoodModel = ''; }
       if (isOverloaded(err) || err.name === 'AbortError') rest(model);
       if (!discoveryDone) await addDiscovered();
@@ -295,11 +312,13 @@ async function callOnline(systemInstruction, parts, schema, budget, patience) {
   });
   if (winner) {
     // A stand-in does not become the first choice.
-    if (tried.size === 1) lastGoodModel = winner;
+    if (tried.size === 1 && winner !== backup) lastGoodModel = winner;
     usedModel.set(out, winner);
     return out;
   }
-  if (lastErr?.code === 'rate_limited') throw lastErr;
+  if (err?.code === 'rate_limited') throw err;
+  // The reason shown is Google's: the backup is only a second try.
+  const lastErr = googleErr || err;
   const msg = String(lastErr?.message || '');
   const detail = `${lastErr?.status || ''} ${shortReason(msg)}`.trim();
   if (isKeyError(lastErr)) throw httpError(503, 'ai_key_invalid', msg, detail);
@@ -675,7 +694,7 @@ ${lawsForPrompt(hits.map(hit => hit.id), hits)}` : 'Set lawRefId to "". Do not c
 
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) || alemEnabled() || ollamaEnabled(), local: ollamaOnly() });
+  res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) || alemEnabled() || mistralEnabled() || ollamaEnabled(), backup: mistralEnabled(), local: ollamaOnly() });
 });
 
 // Keep diagnostics off hosted deployments even when NODE_ENV is unset.
