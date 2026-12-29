@@ -182,6 +182,25 @@ a.lb-item:hover .lb-ext { opacity: 1; color: var(--gold); }
   .hd-sheet[aria-hidden=false] .hd-excerpt mark { animation:hd-draw .48s .42s var(--ease) backwards; }
   .hd-sheet[aria-hidden=false] .hd-note { animation:ink-arrive .38s .62s var(--ease) backwards; }
 }
+/* While the 3D stack loads the sheet lies still: the marker and the card wait for it. */
+.hd-stack[data-view=wait] .hd-sheet, .hd-stack[data-view=wait] .hd-sheet * { animation:none; }
+.hd-stack[data-view=wait] .hd-excerpt mark { background-size:0% 78%; }
+.hd-stack[data-view=wait] .hd-note { opacity:0; }
+.hd-stack[data-still] .hd-sheet, .hd-stack[data-still] .hd-sheet * { animation:none; }
+.hd-stack:not([data-view=flat]) .hd-excerpt { font-size:1.12rem; }
+/* 3D: the paper is drawn on the canvas, the same HTML lies on it (lib/stack3d.js sets --hd-lay). */
+.hd-canvas { position:absolute; z-index:-1; max-width:none; pointer-events:none; animation:hd-show .35s both; }
+.hd-stack[data-view='3d'] { --mark-at:.75s; --note-at:1.45s; }
+.hd-stack[data-view='3d'][data-turned] { --mark-at:.5s; --note-at:1.15s; }
+.hd-stack[data-view='3d']::before,.hd-stack[data-view='3d']::after { opacity:0; transition:opacity .3s; }
+.hd-stack[data-view='3d'] .hd-paper { background:none; border-color:transparent; box-shadow:none; overflow:visible; transform-origin:0 0; transform:var(--hd-lay); }
+.hd-stack[data-view='3d'] .hd-scan { display:none; }
+.hd-stack[data-view='3d'] .hd-excerpt mark { -webkit-box-decoration-break:slice; box-decoration-break:slice; }
+.hd-stack[data-view='3d'] .hd-sheet { animation:none; }
+.hd-stack[data-view='3d'] .hd-sheet[aria-hidden=false] .hd-excerpt mark { animation:hd-draw .9s var(--mark-at) cubic-bezier(.45,.05,.4,1) backwards; }
+.hd-stack[data-view='3d'] .hd-sheet[aria-hidden=false] .hd-note { animation:ink-arrive .5s var(--note-at) var(--ease) backwards; }
+.hd-stack[data-view='3d'][data-turned] .hd-sheet[aria-hidden=false] .hd-paper { animation:hd-show .3s .1s backwards; }
+@keyframes hd-show { from { opacity:0; } }
 @keyframes hd-read { from { transform:translateY(-100%); opacity:1; } 78% { opacity:1; } to { transform:translateY(0); opacity:0; } }
 @keyframes hd-draw { from { background-size:0% 78%; } }
 @media (max-width:620px) {

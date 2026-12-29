@@ -1,25 +1,26 @@
-"""Builds the stack of contracts for the home page in Blender and renders a still.
+"""Builds the stack of contracts for the home page in Blender.
 
   pip install bpy==5.3.1          (Python 3.13, no Blender window needed)
-  python scripts/hero-3d/stack.py OUT_DIR [--quick]
+  python scripts/hero-3d/stack.py                 the model and its shadow, into src/assets/hero
+  python scripts/hero-3d/stack.py --still DIR     a finished picture, to judge the look
 
-Writes stack.png (transparent, with the shadow), stack.glb (compressed model) and stack.json:
-where the four corners of the top sheet are in the picture, so the page can lay real HTML
-text on it. The model has no text at all.
+The light is calculated here, once, and stored in the model as vertex colours, so a phone only
+has to draw it. The model has no text: the page lays real HTML on the top sheet.
 """
 import json
 import math
 import random
+import struct
 import sys
 from pathlib import Path
-
 import bpy
+import bmesh  # part of Blender, there only after bpy
 import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Matrix, Vector
 
-out = Path(sys.argv[1]).resolve()
-quick = '--quick' in sys.argv
+still = '--still' in sys.argv
+out = Path(sys.argv[sys.argv.index('--still') + 1] if still else Path(__file__).parents[2] / 'src/assets/hero').resolve()
 out.mkdir(parents=True, exist_ok=True)
 random.seed(7)
 
@@ -101,9 +102,14 @@ for n in range(SHEETS):
         turn, shift, mat = -2.6, (-0.03, -0.05), yellow
     if last:
         turn, shift, mat = 0, (0, 0), bright
-    top = sheet(f'sheet-{n:02d}', z, mat, turn, shift, curl=0.62 if last else 0.0, cells=(36, 44) if last else (8, 10))
+    # The sheet under the top one is bent the same way: it is what shows while the top one is away.
+    if n == SHEETS - 2:
+        turn, shift = 0, (0.004, -0.004)
+    bent = n >= SHEETS - 2
+    top = sheet(f'sheet-{n:02d}', z, mat, turn, shift, curl=0.62 if bent else 0.0, cells=(26, 32) if bent else (8, 10))
     z += THICK + GAP
 z_top = top.location.z
+
 
 # The page itself: catches the shadow, stays transparent.
 bpy.ops.mesh.primitive_plane_add(size=30)
@@ -144,46 +150,154 @@ scene.collection.objects.link(cam)
 scene.camera = cam
 
 scene.render.engine = 'CYCLES'
-scene.cycles.samples = 24 if quick else 72
+scene.cycles.samples = 72
 scene.cycles.use_denoising = True
 scene.cycles.max_bounces = 6
 scene.render.resolution_x, scene.render.resolution_y = SIZE
-scene.render.resolution_percentage = 50 if quick else 100
+scene.render.resolution_percentage = 100
 scene.render.film_transparent = True
 scene.view_settings.view_transform = 'Standard'
 scene.render.image_settings.file_format = 'PNG'
 scene.render.image_settings.color_mode = 'RGBA'
 scene.render.filepath = str(out / 'stack.png')
 
+
+
+def finish_still():
+    """The shadow must melt into the page: drop its faintest part and fade it before the picture ends."""
+    img = bpy.data.images.load(str(out / 'stack.png'))
+    img.alpha_mode = 'STRAIGHT'
+    w, h = img.size
+    px = np.empty(w * h * 4, dtype=np.float32)
+    img.pixels.foreach_get(px)
+    px = px.reshape(h, w, 4)
+    yy, xx = np.mgrid[0:h, 0:w]
+    fade = np.clip(np.minimum.reduce([xx / w, 1 - xx / w, yy / h, 1 - yy / h]) / 0.09, 0, 1)
+    fade = fade * fade * (3 - 2 * fade)
+    soft = np.clip((px[..., 3] - 0.05) / 0.95, 0, 1) * fade
+    px[..., 3] = np.where(px[..., 3] > 0.97, px[..., 3], soft)
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw, img.file_format = str(out / 'stack.png'), 'PNG'
+    img.save()
+
+
+if still:
+    bpy.ops.render.render(write_still=True)
+    finish_still()
+    sys.exit()
+
+# ---- The model ----------------------------------------------------------------------------
+
+sheets = [o for o in scene.objects if o.name.startswith('sheet-')]
+for mat in (white, bright, yellow):     # grain is added on the page, here it would only be noise
+    for link in list(mat.node_tree.links):
+        if link.to_socket.name == 'Normal':
+            mat.node_tree.links.remove(link)
+
+
+def real_mesh(objs):
+    """Modifiers applied, faces that look down removed: nobody sees them."""
+    for obj in objs:
+        bpy.context.view_layer.objects.active = obj
+        for o in scene.objects:
+            o.select_set(o == obj)
+        for mod in list(obj.modifiers):
+            bpy.ops.object.modifier_apply(modifier=mod.name)
+        bm = bmesh.new()
+        bm.from_mesh(obj.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.normal.z < -0.5], context='FACES')
+        bmesh.ops.triangulate(bm, faces=bm.faces)
+        bm.to_mesh(obj.data)
+        bm.free()
+        obj.data.color_attributes.new('light', 'FLOAT_COLOR', 'POINT')
+
+
+def bake(objs):
+    for o in scene.objects:
+        o.select_set(o in objs)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.bake(type='DIFFUSE', pass_filter={'DIRECT', 'INDIRECT', 'COLOR'}, target='VERTEX_COLORS')
+
+
+scene.cycles.samples = 256
+real_mesh(sheets)
+under, top = sheets[-2:]
+bake(sheets[:-2] + [top])
+top.hide_render = True
+bake([under])
+top.hide_render = False
+
+
+def arrays(objs):
+    pos, col, idx, base = [], [], [], 0
+    for obj in objs:
+        me, n = obj.data, len(obj.data.vertices)
+        p, c, t = np.empty(n * 3, np.float32), np.empty(n * 4, np.float32), np.empty(len(me.polygons) * 3, np.int32)
+        me.vertices.foreach_get('co', p)
+        me.color_attributes['light'].data.foreach_get('color', c)
+        me.polygons.foreach_get('vertices', t)
+        m = np.array(obj.matrix_world)
+        pos.append(p.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3])
+        col.append(np.clip(c.reshape(-1, 4), 0, 1))
+        idx.append(t + base)
+        base += n
+    return np.vstack(pos), np.vstack(col), np.concatenate(idx)
+
+
+def write_glb(path, parts):
+    """glTF 2.0 with 16-bit numbers (KHR_mesh_quantization), a third of the usual size."""
+    blob, views, accessors, meshes, nodes = b'', [], [], [], []
+
+    def add(data, target, **accessor):
+        nonlocal blob
+        views.append({'buffer': 0, 'byteOffset': len(blob), 'byteLength': len(data), 'target': target,
+                      **({'byteStride': 8} if target == 34962 else {})})
+        accessors.append({'bufferView': len(views) - 1, **accessor})
+        blob += data + b'\0' * (-len(data) % 4)
+        return len(accessors) - 1
+
+    for name, objs in parts.items():
+        pos, col, idx = arrays(objs)
+        if name != 'base':      # a dark rim thinner than a pixel would show as a row of dots
+            col = np.maximum(col, 0.66 * np.median(col, axis=0))
+        assert len(pos) < 65536
+        span = float(np.abs(pos).max())
+        q = np.zeros((len(pos), 4), np.int16)
+        q[:, :3] = np.round(pos / span * 32767)
+        c = np.round(col * 65535).astype(np.uint16)
+        c[:, 3] = 65535
+        attributes = {
+            'POSITION': add(q.tobytes(), 34962, componentType=5122, normalized=True, count=len(q), type='VEC3',
+                            min=[int(v) for v in q[:, :3].min(0)], max=[int(v) for v in q[:, :3].max(0)]),
+            'COLOR_0': add(c.tobytes(), 34962, componentType=5123, normalized=True, count=len(c), type='VEC4'),
+        }
+        indices = add(idx.astype(np.uint16).tobytes(), 34963, componentType=5123, count=len(idx), type='SCALAR')
+        meshes.append({'name': name, 'primitives': [{'attributes': attributes, 'indices': indices}]})
+        nodes.append({'name': name, 'mesh': len(meshes) - 1, 'scale': [span] * 3})
+        print(name, len(pos), 'points,', len(idx) // 3, 'triangles')
+    doc = {'asset': {'version': '2.0', 'generator': 'scripts/hero-3d/stack.py'},
+           'extensionsUsed': ['KHR_mesh_quantization'], 'extensionsRequired': ['KHR_mesh_quantization'],
+           'scene': 0, 'scenes': [{'nodes': list(range(len(nodes)))}], 'nodes': nodes, 'meshes': meshes,
+           'accessors': accessors, 'bufferViews': views, 'buffers': [{'byteLength': len(blob)}],
+           'extras': {'sheet': [W, H, round(z_top, 5)], 'shadow': SHADOW}}
+    text = json.dumps(doc, separators=(',', ':')).encode()
+    text += b' ' * (-len(text) % 4)
+    path.write_bytes(struct.pack('<III', 0x46546C67, 2, 28 + len(text) + len(blob)) +
+                     struct.pack('<II', len(text), 0x4E4F534A) + text + struct.pack('<II', len(blob), 0x004E4942) + blob)
+
+
+SHADOW = 4.4        # side of the square the shadow picture covers
 bpy.context.view_layer.update()
-corners = {}
-for name, x, y in (('tl', -1, 1), ('tr', 1, 1), ('br', 1, -1), ('bl', -1, -1)):
-    p = world_to_camera_view(scene, cam, Vector((x * W / 2, y * H / 2, z_top)))
-    corners[name] = [round(p.x, 5), round(1 - p.y, 5)]
-(out / 'stack.json').write_text(json.dumps({'sheet': [W, H], 'corners': corners}, indent=1))
+write_glb(out / 'stack.glb', {'base': sheets[:-2], 'under': [under], 'top': [top]})
+
+# The shadow on the page, seen from straight above. The stack throws it but is not in the picture.
+for obj in sheets:
+    obj.visible_camera = False
+cam_data.type, cam_data.ortho_scale = 'ORTHO', SHADOW
+cam.location, cam.rotation_euler = (0, 0, 10), (0, 0, 0)
+scene.cycles.samples = 200
+scene.render.resolution_x = scene.render.resolution_y = 384
+scene.render.image_settings.file_format = 'WEBP'
+scene.render.image_settings.quality = 80
+scene.render.filepath = str(out / 'shadow.webp')
 bpy.ops.render.render(write_still=True)
-
-# The shadow must melt into the page: drop its faintest part and fade it before the picture ends.
-img = bpy.data.images.load(str(out / 'stack.png'))
-img.alpha_mode = 'STRAIGHT'
-iw, ih = img.size
-px = np.empty(iw * ih * 4, dtype=np.float32)
-img.pixels.foreach_get(px)
-px = px.reshape(ih, iw, 4)
-yy, xx = np.mgrid[0:ih, 0:iw]
-edge = np.minimum.reduce([xx / iw, 1 - xx / iw, yy / ih, 1 - yy / ih])
-fade = np.clip(edge / 0.09, 0, 1)
-fade = fade * fade * (3 - 2 * fade)
-solid = px[..., 3] > 0.97
-soft = np.clip((px[..., 3] - 0.05) / 0.95, 0, 1) * fade
-px[..., 3] = np.where(solid, px[..., 3], soft)
-img.pixels.foreach_set(px.ravel())
-img.filepath_raw, img.file_format = str(out / 'stack.png'), 'PNG'
-img.save()
-
-if not quick:
-    for obj in scene.objects:
-        obj.select_set(obj.name.startswith('sheet-'))
-    bpy.ops.export_scene.gltf(filepath=str(out / 'stack.glb'), use_selection=True, export_apply=True,
-                              export_draco_mesh_compression_enable=True, export_yup=True)
-print('done', corners)
