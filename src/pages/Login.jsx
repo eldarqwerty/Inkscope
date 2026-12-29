@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useRouter } from '../lib/router.jsx';
 import { useLabels } from '../lib/labels.js';
-import { configured, signIn, storedUser } from '../lib/profile.js';
+import { configured, signIn, storePerson, storedUser } from '../lib/profile.js';
 import { cleanLogin, MIN_PASSWORD } from '../../shared/login.js';
 
 export default function Login() {
@@ -9,6 +9,7 @@ export default function Login() {
   const { navigate } = useRouter();
   const [create, setCreate] = useState(false);
   const [login, setLogin] = useState('');
+  const [person, setPerson] = useState({ first:'', last:'' });
   const [password, setPassword] = useState('');
   const [visible, reveal] = useState(false);
   const [error, setError] = useState('');
@@ -28,7 +29,7 @@ export default function Login() {
 
   async function submit(e) {
     e.preventDefault();
-    const blank = ['username','password'].find(field => !e.currentTarget.elements[field].value.trim());
+    const blank = [...create ? ['first','last'] : [], 'username','password'].find(field => !e.currentTarget.elements[field].value.trim());
     if (blank) return e.currentTarget.elements[blank].focus();
     const name = cleanLogin(login);
     if (!name) return setError(create ? 'bad_login' : 'wrong');
@@ -36,6 +37,7 @@ export default function Login() {
     setError(''); wait(true);
     try {
       await signIn(name, password, create);
+      if (create) storePerson(name, person);
       navigate('/account', { replace:true });
     } catch (problem) {
       setError(messages[problem.code] ? problem.code : 'unavailable');
@@ -55,11 +57,18 @@ export default function Login() {
           <button key={title} type="button" className={create === Boolean(i) ? 'is-on' : ''} aria-pressed={create === Boolean(i)} onClick={() => swap(Boolean(i))}>{title}</button>)}
       </div>
       <form className="fields" onSubmit={submit} noValidate>
+        {create && <>
+          <div className="field-pair">
+            {[['first', l('', 'Имя', 'First name', 'Аты'), 'given-name'], ['last', l('', 'Фамилия', 'Last name', 'Тегі'), 'family-name']].map(([key, title, auto]) =>
+              <label className="field" key={key}>{title}<input name={key} autoComplete={auto} maxLength={60} required value={person[key]} onChange={e => setPerson({ ...person, [key]: e.target.value })} /></label>)}
+          </div>
+          <p className="field-note is-close">{l('', 'Имя останется в этом браузере. На сервер мы его не отправляем.', 'Your name stays in this browser. We do not send it to the server.', 'Атыңыз осы браузерде қалады. Серверге жіберілмейді.')}</p>
+        </>}
         <label className="field">{l('', 'Логин', 'Login', 'Логин')}
           <input name="username" autoComplete="username" autoCapitalize="none" autoCorrect="off" spellCheck={false} maxLength={24} required
             value={login} onChange={e => { setLogin(e.target.value); setError(''); }} {...about('login')} />
         </label>
-        {onLogin ? problem : create && <p className="field-note">{l('', 'Любой ник латиницей. Не пиши телефон, почту или фамилию.', 'Any nickname in Latin letters. Leave out your phone, email and surname.', 'Латынша кез келген ник. Телефон, пошта немесе тегіңізді жазбаңыз.')}</p>}
+        {onLogin ? problem : create && <p className="field-note">{l('', 'Ник латиницей, например dana_07. Без телефона и почты.', 'A nickname in Latin letters, for example dana_07. No phone or email.', 'Латынша ник, мысалы dana_07. Телефон мен поштасыз.')}</p>}
         <label className="field">{l('', 'Пароль', 'Password', 'Құпиясөз')}
           <span className="field-row">
             <input name="password" type={visible ? 'text' : 'password'} autoComplete={create ? 'new-password' : 'current-password'} maxLength={72} required
@@ -78,7 +87,8 @@ export default function Login() {
       <dl>
         <div><dt>{l('', 'Логин и зашифрованный пароль', 'Login and hashed password', 'Логин мен шифрланған құпиясөз')}</dt><dd className="yes">{l('', 'хранится', 'stored', 'сақталады')}</dd></div>
         <div><dt>{l('', 'Число проверок за месяц', 'Number of checks this month', 'Айдағы тексеру саны')}</dt><dd className="yes">{l('', 'хранится', 'stored', 'сақталады')}</dd></div>
-        <div><dt>{l('', 'Почта, телефон, имя', 'Email, phone, name', 'Пошта, телефон, аты-жөн')}</dt><dd>{l('', 'не спрашиваем', 'not asked', 'сұралмайды')}</dd></div>
+        <div><dt>{l('', 'Почта и телефон', 'Email and phone', 'Пошта мен телефон')}</dt><dd>{l('', 'не спрашиваем', 'not asked', 'сұралмайды')}</dd></div>
+        <div><dt>{l('', 'Имя и фамилия', 'First and last name', 'Аты-жөні')}</dt><dd>{l('', 'только в браузере', 'browser only', 'тек браузерде')}</dd></div>
         <div><dt>{l('', 'Тексты и фото договоров', 'Contract texts and photos', 'Шарт мәтіндері мен фотолары')}</dt><dd>{l('', 'не попадают', 'never added', 'түспейді')}</dd></div>
       </dl>
       <p>{l('', 'Черновики и история проверок остаются в этом браузере.', 'Drafts and check history stay in this browser.', 'Жобалар мен тексеру тарихы осы браузерде қалады.')}</p>

@@ -39,13 +39,13 @@ async function pageOf(source) {
   return canvas;
 }
 
-/** Resolves to { text, ok }. The text already has personal data hidden. */
-export async function readPhoto(source, lang) {
+/** Resolves to { text, ok }. The text already has personal data hidden, unless hide says otherwise. */
+export async function readPhoto(source, lang, hide = redactScan) {
   const [engine, page] = await Promise.all([reader(lang), pageOf(source)]);
   const { data } = await engine.recognize(page);
   page.width = page.height = 0;
   const text = fixPhotoText(data.text);
-  return { text: redactScan(text), ok: readWell(text, data.confidence) };
+  return { text: hide(text), ok: readWell(text, data.confidence) };
 }
 
 /** Frees about 100 MB once the files are ready. */

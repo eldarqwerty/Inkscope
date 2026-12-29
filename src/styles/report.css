@@ -24,7 +24,7 @@
   .has-sums .receipt { grid-area: sums; }
 }
 
-.receipt { container-type: inline-size; padding: clamp(20px, 3vw, 34px) clamp(20px, 3vw, 36px); background: var(--card); border: 1px solid var(--rule); border-radius: 6px; box-shadow: var(--shadow); }
+.receipt { container-type: inline-size; padding: clamp(20px, 3vw, 34px) clamp(20px, 3vw, 36px); background: var(--card); border: 1px solid var(--rule); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .receipt dl { margin: 0; }
 .receipt dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rc-parts > div, .rc-totals > div { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 20px; }
@@ -73,7 +73,7 @@
 }
 .flag-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; }
 .flag-name { overflow-wrap: anywhere; }
-.flag-status { padding: 5px 11px; border-radius: 5px; font-size: 0.94rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; }
+.flag-status { padding: 5px 13px; border-radius: 99px; font-size: 0.94rem; font-weight: 600; line-height: 1.3; letter-spacing: 0; }
 .flag-status.is-high { background: #fbdcd8; color: #8d1a10; }
 .flag-status.is-medium { background: #ffe9b8; color: #644000; }
 .flag-status.is-low { background: #d5efe1; color: #0e4a30; }
@@ -88,7 +88,7 @@
 .flag-why { max-width: 62ch; text-wrap: pretty; }
 
 /* evidence: what the contract says, what the law says, what to answer */
-.proof { margin: 0; background: #fff; border: 1px solid var(--rule); border-radius: 6px; box-shadow: var(--shadow); }
+.proof { margin: 0; background: #fff; border: 1px solid var(--rule); border-radius: var(--r-lg); box-shadow: var(--shadow); }
 .proof > div { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 6px 20px; padding: 20px 24px; }
 .proof > div + div { border-top: 1px solid var(--rule); }
 .proof dt { font-size: 1rem; line-height: 1.6; font-weight: 600; color: var(--muted); }
@@ -97,7 +97,7 @@
 .proof blockquote { margin: 0; }
 .proof .unmatched, .proof .muted { margin: 0; font-size: 1rem; }
 .proof .linkbtn { padding: 0; font-size: 1rem; }
-.proof .say { background: #fffaf0; border-radius: 0 0 6px 6px; }
+.proof .say { background: #fffaf0; border-radius: 0 0 var(--r-lg) var(--r-lg); }
 .proof .say p { white-space: pre-wrap; }
 .copybtn {
   display: inline-flex; align-items: center; gap: 9px; min-height: 44px; padding: 8px 18px 8px 14px; border: 0; border-radius: 999px;
@@ -115,7 +115,7 @@
 .res-doc { display: grid; gap: 16px; min-width: 0; }
 .res-doc > p { font-size: 1rem; }
 .doc {
-  overflow: auto; overscroll-behavior: contain; padding: 30px 32px 36px; background: #fff; border: 1px solid var(--rule); border-radius: 6px; box-shadow: var(--shadow);
+  overflow: auto; overscroll-behavior: contain; padding: 30px 32px 36px; background: #fff; border: 1px solid var(--rule); border-radius: var(--r-paper); box-shadow: var(--shadow);
   font-family: var(--serif); font-size: 1.02rem; line-height: 1.7; white-space: pre-wrap; color: #22252d;
 }
 .doc .hl { --hlc: #ffe3a3; cursor: pointer; }
@@ -137,7 +137,7 @@
 .ledger { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px clamp(20px, 3vw, 44px); margin-bottom: 0; }
 .ledger dt { margin-bottom: 4px; font-weight: 650; }
 .ledger dd { margin: 0; font-size: 1rem; color: var(--ink-2); overflow-wrap: anywhere; }
-.ledger-deadline { grid-column: 1 / -1; padding: 16px 20px; background: var(--accent-soft); }
+.ledger-deadline { grid-column: 1 / -1; padding: 18px 24px; border-radius: var(--r); background: var(--accent-soft); }
 .ledger-deadline dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 24px; color: var(--ink); }
 
 .rep-tools details { border-top: 1px solid var(--rule-2); }

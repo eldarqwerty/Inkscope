@@ -28,7 +28,8 @@ function readable(text) {
 }
 
 // Returns { text } for a PDF with a usable text layer, otherwise { images: Blob[] }.
-export async function preparePdf(file, maxPages) {
+// hide: what to do with personal data. The comparison stays in the browser and keeps the text as it is.
+export async function preparePdf(file, maxPages, hide = redact) {
   const lib = await loadPdfjs();
   const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   try {
@@ -41,7 +42,7 @@ export async function preparePdf(file, maxPages) {
       pages.push(line.replace(/[ \t]+\n/g, '\n').trim());
     }
     const text = pages.join('\n\n');
-    if (pages.every(page => page.length > 0) && readable(text)) return { text: redact(text) };
+    if (pages.every(page => page.length > 0) && readable(text)) return { text: hide(text) };
 
     const images = [];
     for (let i = 1; i <= Math.min(doc.numPages, maxPages); i++) {
@@ -63,3 +64,6 @@ export async function preparePdf(file, maxPages) {
     doc.destroy();
   }
 }
+
+/** PDFs and photos break a sentence into lines by width. Joins them, clauses and paragraphs stay apart. */
+export const unwrap = text => text.replace(/[ \t\u00a0]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/([^\n.;:])\n(?!\n|\d+[.)])/g, '$1 ');

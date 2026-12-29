@@ -33,9 +33,10 @@
   --sans: 'Golos Text Variable', 'Golos Text', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  --r-sm: 10px;
+  --r-sm: 14px;
   --r: 16px;
   --r-lg: 24px;
+  --r-paper: 16px;
   --shadow: 0 1px 0 rgba(17, 19, 24, 0.04), 0 18px 40px -24px rgba(17, 19, 24, 0.28);
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --nav-h: 76px;

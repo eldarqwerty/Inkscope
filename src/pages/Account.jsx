@@ -4,7 +4,7 @@ import { Link, useRouter } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { useLabels } from '../lib/labels.js';
 import { loadHistory, clearHistory, removeFromHistory } from '../lib/history.js';
-import { configured, authClient, accountRequest, useAccount, localUsage, savedDrafts, storeDrafts } from '../lib/profile.js';
+import { configured, authClient, accountRequest, useAccount, localUsage, savedDrafts, storeDrafts, fullName, savedPerson, storePerson } from '../lib/profile.js';
 import { loginName } from '../../shared/login.js';
 import { Arrow } from './Tools.jsx';
 import Results from './Results.jsx';
@@ -82,13 +82,13 @@ export function Pricing() {
         <button type="button" key={title} aria-pressed={teams === Boolean(i)} className={teams === Boolean(i) ? 'is-on' : ''} onClick={() => setTeams(Boolean(i))}>{title}</button>)}
     </div>
     <div className={`offers${teams ? ' is-two' : ''}`}>
-      {cards.map(card => <section key={card.id} className={'offer' + (card.id === 'single' || card.id === 'business' ? ' is-main' : '')}>
+      {cards.map(card => <section key={card.id} className={`offer is-${card.id}`}>
         <h2 className="h3">{card.title}</h2>
         <p>{card.buyer}</p>
         <div><strong className="price">{card.price}</strong> <span className="small">{card.unit}</span></div>
-        <ul>{card.features.map(feature => <li key={feature}>{feature}</li>)}</ul>
+        <ul>{card.features.map(feature => <li key={feature}><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="m3.5 9.5 3.6 3.6 7.4-8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>{feature}</li>)}</ul>
         <div className="offer-actions">
-          {card.link ? <Link className="btn btn-ghost" to={card.link}>{card.action} →</Link> :
+          {card.link ? <Link className="btn btn-ghost" to={card.link}>{card.action}</Link> :
             <button type="button" className={`btn ${card.id === 'pro' ? 'btn-ghost' : 'btn-marker'}`} aria-haspopup="dialog"
               onClick={() => { select(card); dialog.current.showModal(); }}>
               {copy('Try for free', 'Попробовать бесплатно', 'Тегін көру')}
@@ -108,8 +108,8 @@ export function Pricing() {
           <strong>{selected?.price} {selected?.unit}</strong></div>
         <div className="pair"><strong>{copy('Due today', 'К оплате сейчас', 'Қазір төленетін сома')}</strong><strong className="price">{money(0)}</strong></div>
         <p>{copy('Payments are disabled during beta. Try either service for free without starting a subscription.', 'В бете оплата отключена. Обе услуги доступны бесплатно без оформления подписки.', 'Бета кезінде төлем өшірілген. Екі қызметті де жазылымсыз тегін қолданып көріңіз.')}</p>
-        <Link className="btn btn-marker" to="/create">{copy('Draft a lease with AI', 'Создать договор найма с ИИ', 'ЖИ арқылы жалдау шартын жасау')} →</Link>
-        <Link className="btn btn-ink" to="/scan">{t('nav.cta')} →</Link>
+        <Link className="btn btn-marker" to="/create">{copy('Draft a lease with AI', 'Создать договор найма с ИИ', 'ЖИ арқылы жалдау шартын жасау')}</Link>
+        <Link className="btn btn-ink" to="/scan">{t('nav.cta')}</Link>
       </div>
     </dialog>
     <section className="estimate-volume">
@@ -135,6 +135,9 @@ export default function Account() {
   const [history, refresh] = useState(loadHistory);
   const [open, show] = useState(null);
   const [pending, wait] = useState(false);
+  const login = user && loginName(user);
+  const [editing, setEditing] = useState(null);
+  const name = user && fullName(login);
   const usage = user ? profile?.usage || {} : stats;
   function clear() {
     refresh(clearHistory());
@@ -147,7 +150,7 @@ export default function Account() {
     if (action === 'delete' && !window.confirm(l('confirmDelete'))) return;
     notify(''); wait(true);
     try {
-      if (action === 'delete') { await accountRequest('delete'); clear(); }
+      if (action === 'delete') { await accountRequest('delete'); clear(); storePerson(login); }
       const { error } = await (await authClient()).signOut({scope:'local'});
       if (error) throw error;
       navigate('/login');
@@ -164,7 +167,14 @@ export default function Account() {
   return <main className="page"><div className="wrap suite account">
     <header className="account-head">
       <div>
-        <h1 className="h1">{user ? loginName(user) : l('account')}</h1>
+        <h1 className="h1">{user ? name || login : l('account')}</h1>
+        {user && !editing && <p className="account-who">{name && <span>{login}</span>}
+          <button type="button" className="quiet" onClick={() => setEditing(savedPerson(login))}>{name ? l('', 'Изменить имя', 'Change name', 'Атын өзгерту') : l('', 'Добавить имя и фамилию', 'Add your name', 'Аты-жөнін қосу')}</button></p>}
+        {editing && <form className="account-name" onSubmit={e => { e.preventDefault(); storePerson(login, editing); setEditing(null); }}>
+          {[['first', l('', 'Имя', 'First name', 'Аты'), 'given-name'], ['last', l('', 'Фамилия', 'Last name', 'Тегі'), 'family-name']].map(([key, title, auto], i) =>
+            <label className="field" key={key}>{title}<input autoFocus={!i} autoComplete={auto} maxLength={60} value={editing[key]} onChange={e => setEditing({ ...editing, [key]: e.target.value })} /></label>)}
+          <button className="btn btn-ink">{l('save')}</button>
+        </form>}
         {!user && <p className="lead">{l('guestInfo')}</p>}
       </div>
       {user ? <button disabled={pending} className="btn btn-ghost" onClick={() => act('logout')}>{l('logout')}</button>

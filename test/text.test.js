@@ -14,3 +14,8 @@ test('sums stay on one line', () => {
   assert.equal(whole('150 000 ₸ на 30 дней'), '150\u00a0000\u00a0₸ на 30 дней');
   assert.equal(whole(undefined), '');
 });
+
+test('a line break instead of a space is not a change in the contract', () => {
+  const changed = diffText('Плата 230 000 тенге\nв месяц.', 'Плата 260 000 тенге в\n\nмесяц.').filter(part => part.added || part.removed);
+  assert.deepEqual(changed.map(part => part.value), ['230', '260']);
+});

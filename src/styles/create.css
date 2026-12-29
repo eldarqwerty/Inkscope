@@ -2,7 +2,7 @@
 .lease-form, .lease-editor { min-width:0; display:grid; gap:20px; padding:0; margin:0; border:0; }
 .lease-form > h2 { margin-top:10px; border-top:1.5px solid var(--ink); padding-top:26px; }
 .lease-form > .btn { justify-self:start; }
-.lease-ask { display:grid; gap:14px; padding:clamp(20px,2.6vw,30px); background:#fff; border:1px solid var(--rule); border-radius:6px; box-shadow:var(--shadow); }
+.lease-ask { display:grid; gap:14px; padding:clamp(20px,2.6vw,30px); background:#fff; border:1px solid var(--rule); border-radius: var(--r-lg); box-shadow:var(--shadow); }
 .lease-ask > .btn { justify-self:start; }
 .lease-ask + .lease-fields { margin-top:10px; }
 .choice { margin:0; padding:0; border:0; min-width:0; }
@@ -39,7 +39,7 @@
 .lease-law { border-block:1px solid var(--rule); padding:14px 0; }
 .lease-law summary { cursor:pointer; font-weight:600; font-size:.95rem; }
 .lease-law .lawchip { margin-top:16px; }
-.lease-preview { position:sticky; top:calc(var(--nav-h) + 18px); overflow:hidden; border-radius:6px; border-width:1px; box-shadow:var(--shadow); }
+.lease-preview { position:sticky; top:calc(var(--nav-h) + 18px); overflow:hidden; border-radius: var(--r-paper); border-width:1px; box-shadow:var(--shadow); }
 :is(.lease-preview,.lease-modal) header { display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; padding:16px 20px; font-size:.96rem; }
 .lease-preview header > span { font-size:.94rem; color:var(--muted); }
 .lease-track { height:3px; background:var(--paper-2); }

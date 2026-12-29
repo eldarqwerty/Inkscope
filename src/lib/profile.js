@@ -44,6 +44,19 @@ export async function signIn(login, password, create) {
   if (error) throw failure(error.code === 'invalid_credentials' || error.status === 400 ? 'wrong' : error.status === 429 ? 'busy' : 'unavailable');
 }
 
+/** Name and surname never go to the server: the contracts and the greeting need them only here. */
+const personKey = login => 'inkscope.person.' + login;
+export function savedPerson(login) {
+  try { const { first = '', last = '' } = JSON.parse(localStorage.getItem(personKey(login))) || {}; return { first, last }; } catch { return { first:'', last:'' }; }
+}
+export function storePerson(login, person) {
+  try {
+    if (person) localStorage.setItem(personKey(login), JSON.stringify({ first: person.first.trim().slice(0,60), last: person.last.trim().slice(0,60) }));
+    else localStorage.removeItem(personKey(login));
+  } catch { /* storage is off: the name is simply not kept */ }
+}
+export const fullName = login => Object.values(savedPerson(login)).filter(Boolean).join(' ');
+
 /** Reads the saved session without loading the Supabase library, so the menu costs nothing. */
 export function storedUser() {
   if (!configured) return null;

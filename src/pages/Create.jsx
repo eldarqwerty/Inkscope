@@ -1,4 +1,6 @@
 import { Link } from '../lib/router.jsx';
+import { fullName, storedUser } from '../lib/profile.js';
+import { loginName } from '../../shared/login.js';
 import { useLabels } from '../lib/labels.js';
 import { DocumentEditor } from '../components/DocumentEditor.jsx';
 import { useEffect, useRef, useState } from 'react';
@@ -72,6 +74,8 @@ export default function Create() {
   const [draft, edit] = useState(null);
   const controller = useRef(null);
   const request = useRef(null);
+  const user = storedUser();
+  const me = user && fullName(loginName(user));
   useEffect(() => () => controller.current?.abort(), []);
   const busy = status === 'busy';
   const invalid = terms.end && terms.start && terms.end <= terms.start;
@@ -135,7 +139,8 @@ export default function Create() {
           {invalid && <p className="error" role="alert">{c.invalid}</p>}
           <h2 className="h3">{c.details}</h2>
           <p className="small muted">{c.local}</p>
-          <div className="lease-fields">{['owner','tenant'].map(k => <label key={k}>{c[k]}<input {...bind(k,true)} /></label>)}</div>
+          <div className="lease-fields">{['owner','tenant'].map(k => <label key={k}>{c[k]}<input list={me ? 'me' : undefined} {...bind(k,true)} /></label>)}</div>
+          {me && <datalist id="me"><option value={me} /></datalist>}
           <label>{c.address}<input {...bind('address',true)} /></label>
           <label>{c.extra}<textarea rows={3} {...bind('extra',true)} /></label>
           <details className="lease-law">
