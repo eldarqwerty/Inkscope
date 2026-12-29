@@ -155,7 +155,8 @@ function Input({ onResult, onSample, history, setHistory }) {
                 <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" /><path d="M14 3v5h5M12 18v-6m-3 3 3-3 3 3" />
               </svg>
               <strong>{t('scan.drop.h')}</strong>
-              <span className="muted small">{t('scan.drop.p')}</span>
+              <span className="muted small drop-mouse">{t('scan.drop.p')}</span>
+              <span className="muted small drop-touch">{t('scan.drop.touch')}</span>
               <span className="btn btn-ink btn-sm">{t('scan.drop.btn')}</span>
               <input ref={fileRef} disabled={preparing} type="file" hidden multiple accept="image/*,.pdf,.txt,.heic,.heif,application/pdf,text/plain"
                 onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />

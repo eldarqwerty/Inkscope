@@ -227,6 +227,7 @@
 }
 @media (max-width: 560px) {
   .scan-card { padding: 18px; }
+  .scan-go .btn { width: 100%; }
   .ledger { grid-template-columns: 1fr; }
   .ledger > div { border-right: 0 !important; border-bottom: 1.5px solid var(--rule); }
   .ledger > div:last-child { border-bottom: 0; }
@@ -305,6 +306,9 @@
 .remember { display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .remember input { width: 18px; height: 18px; flex: none; accent-color: var(--ink); }
 .scan-go .muted svg { flex: none; }
+/* a finger cannot drag a file into the page */
+.drop-touch { display: none; }
+@media (pointer: coarse) { .drop-mouse { display: none; } .drop-touch { display: inline; } }
 .paste textarea[aria-invalid=true] { border-color: var(--red); }
 .unmatched { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: var(--r-sm); font-size: .89rem; background: var(--accent-soft); margin: 0 0 16px; }
 .flags-foot strong { white-space: nowrap; color: var(--ink); }
