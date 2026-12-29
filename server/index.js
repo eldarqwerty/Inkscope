@@ -17,6 +17,7 @@ import { contractType, searchReport } from '../shared/lawSearch.js';
 import { addMissedRisks, findRisks } from '../shared/riskRules.js';
 import { lawDetails, lawsForPrompt, retrieveLaws, searchLaws } from './law/search.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
+import { firstAnswer } from './race.js';
 import { ollamaEnabled, ollamaJson, ollamaModel, ollamaOnly } from './ollama.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -103,8 +104,9 @@ function isTransient(err) {
     /unavailable|high demand|timeout|aborted|econnreset|fetch failed/.test(m);
 }
 
-async function generateJson(model, systemInstruction, parts, schema, timeoutMs) {
+async function generateJson(model, systemInstruction, parts, schema, timeoutMs, stop) {
   const controller = new AbortController();
+  stop?.addEventListener('abort', () => controller.abort(), { once: true });
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const config = { systemInstruction, responseMimeType: 'application/json', responseSchema: schema, abortSignal: controller.signal };
@@ -129,6 +131,10 @@ async function generateJson(model, systemInstruction, parts, schema, timeoutMs) 
 // Vercel stops the function at 60 s (vercel.json maxDuration). All attempts must finish
 // before that, otherwise the browser gets Vercel's own HTML error instead of our JSON.
 const TIME_BUDGET_MS = Number(process.env.AI_TIME_BUDGET_MS || 52000);
+// A silent model is not waited for: after this time another one is asked too.
+// Reading a page is quick, a report is long and takes a good model more time.
+const PATIENCE_MS = { read: 8000, think: 14000 };
+const tiredUntil = new Map();
 const LATEST_ALIAS = 'gemini-flash-latest';
 
 // Google returns its error as a JSON string; keep only the human sentence.
@@ -199,11 +205,11 @@ async function discoverModels() {
 // alone for a minute, so without internet every step does not wait for it again.
 let onlineAgainAt = 0;
 const localReplies = new WeakSet();
-async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_MS) {
-  if (!ollamaEnabled()) return callOnline(systemInstruction, parts, schema, budget);
+async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_MS, patience = PATIENCE_MS.think) {
+  if (!ollamaEnabled()) return callOnline(systemInstruction, parts, schema, budget, patience);
   if (!ollamaOnly() && (process.env.GEMINI_API_KEY || alemEnabled()) && Date.now() >= onlineAgainAt) {
     try {
-      return await callOnline(systemInstruction, parts, schema, budget);
+      return await callOnline(systemInstruction, parts, schema, budget, patience);
     } catch (err) {
       onlineAgainAt = Date.now() + 60000;
       console.warn('[inkscope] online model failed, using the local one:', err?.code || '');
@@ -215,7 +221,7 @@ async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_
   return out;
 }
 
-async function callOnline(systemInstruction, parts, schema, budget) {
+async function callOnline(systemInstruction, parts, schema, budget, patience) {
   // With an Alem key, text never falls back to Gemini: a silent switch would send it abroad.
   if (alemEnabled() && parts.every(part => typeof part.text === 'string')) {
     await reserveCall();
@@ -241,33 +247,47 @@ async function callOnline(systemInstruction, parts, schema, budget) {
 
   const tried = new Set();
   const retried = new Set();
-  let lastErr;
-  while (queue.length) {
-    const model = queue.shift();
-    if (tried.has(model) && !retried.has(model)) continue;
+  // A model that has just been overloaded or silent goes to the end of the line for a while.
+  const rest = model => tiredUntil.set(model, Date.now() + 90000);
+  const rested = model => (tiredUntil.get(model) || 0) <= Date.now();
+  const next = async () => {
+    if (deadline - Date.now() < 6000) return undefined;
+    if (!discoveryDone && !queue.some(m => !tried.has(m))) await addDiscovered();
+    const ready = queue.filter(m => !tried.has(m) || retried.has(m));
+    const model = ready.find(rested) || ready[0];
+    if (!model) return undefined;
+    queue.splice(queue.indexOf(model), 1);
     tried.add(model);
-    const left = deadline - Date.now();
-    if (left < 6000) break;
-    const timeout = Math.min(tried.size === 1 ? Math.min(30000, budget * 0.6) : 40000, left - 500);
-    try {
-      const out = await generateJson(model, systemInstruction, parts, schema, timeout);
-      lastGoodModel = model;
-      usedModel.set(out, model);
-      return out;
-    } catch (err) {
-      if (err.code === 'rate_limited') throw err;
-      lastErr = err;
+    return model;
+  };
+  const { model: winner, out, err: lastErr } = await firstAnswer({
+    next,
+    patience,
+    // The next step of the same check does not wait for this model again.
+    silent: rest,
+    ask: (model, stop) => generateJson(model, systemInstruction, parts, schema, Math.min(40000, deadline - Date.now() - 500), stop),
+    failed: async (model, err) => {
+      if (err.code === 'rate_limited') return true;
       console.warn(`[inkscope] ${model} failed:`, err?.status || '', err?.code || '');
       // A bad key fails the same way on every model. Anything else (busy, timeout, model
       // retired or renamed, odd output) is worth a try on the next model.
-      if (isKeyError(err)) break;
+      if (isKeyError(err)) return true;
       if (isMissingModel(err)) { badModels.add(model); if (model === lastGoodModel) lastGoodModel = ''; }
+      if (isOverloaded(err) || err.name === 'AbortError') rest(model);
       if (!discoveryDone) await addDiscovered();
       // "High demand" spikes pass in seconds: give the busy model one more turn at the end.
       if (isOverloaded(err) && !retried.has(model)) { retried.add(model); queue.push(model); } else retried.delete(model);
       await new Promise(r => setTimeout(r, isOverloaded(err) ? 900 : 300));
-    }
+      return false;
+    },
+  });
+  if (winner) {
+    // A stand-in does not become the first choice.
+    if (tried.size === 1) lastGoodModel = winner;
+    usedModel.set(out, winner);
+    return out;
   }
+  if (lastErr?.code === 'rate_limited') throw lastErr;
   const msg = String(lastErr?.message || '');
   const detail = `${lastErr?.status || ''} ${shortReason(msg)}`.trim();
   if (isKeyError(lastErr)) throw httpError(503, 'ai_key_invalid', msg, detail);
@@ -517,7 +537,7 @@ const READ_BUDGET_MS = Math.min(30000, TIME_BUDGET_MS - 20000);
 
 async function readPages(parts) {
   try {
-    const { pages } = await callModel(READ_PAGES, parts.filter(part => part.inlineData), PAGES_SCHEMA, READ_BUDGET_MS);
+    const { pages } = await callModel(READ_PAGES, parts.filter(part => part.inlineData), PAGES_SCHEMA, READ_BUDGET_MS, PATIENCE_MS.read);
     const read = (Array.isArray(pages) ? pages : []).filter(page => typeof page === 'string' && page.trim());
     const typed = parts.filter(part => part.text).map(part => part.plain);
     return redact([...typed, ...read].join('\n\n').replace(/\r\n?/g, '\n').trim()).slice(0, TEXT_LIMIT);

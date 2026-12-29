@@ -121,7 +121,7 @@ const STR = {
     'sample.loan.d': 'Shymkent, 150 000 ₸ for 30 days',
 
     'load.h': 'Reading the fine print…',
-    'load.slow': 'Long contracts can take up to a minute.',
+    'load.slow': 'Usually under a minute. Longer when Google AI is busy.',
     'load.elapsed': 'Elapsed time',
     'load.tip': 'While you wait',
     'load.tip1': 'For most jobs, probation can last no more than 3 months.',
@@ -328,7 +328,7 @@ const STR = {
     'sample.loan.d': 'Шымкент, 150 000 ₸ на 30 дней',
 
     'load.h': 'Читаем мелкий шрифт…',
-    'load.slow': 'Длинный договор может занять до минуты.',
+    'load.slow': 'Обычно меньше минуты. Дольше, если сервис Google перегружен.',
     'load.elapsed': 'Время проверки',
     'load.tip': 'Пока ждёшь',
     'load.tip1': 'Для большинства работ испытательный срок — не больше 3 месяцев.',
@@ -535,7 +535,7 @@ const STR = {
     'sample.loan.d': 'Шымкент, 30 күнге 150 000 ₸',
 
     'load.h': 'Ұсақ әріптерді оқып жатырмыз…',
-    'load.slow': 'Ұзын шарт бір минутқа дейін созылуы мүмкін.',
+    'load.slow': 'Әдетте бір минуттан аз. Google қызметі бос болмаса, ұзағырақ.',
     'load.elapsed': 'Өткен уақыт',
     'load.tip': 'Күтіп тұрғанда',
     'load.tip1': 'Жұмыстардың көбінде сынақ мерзімі 3 айдан аспауы керек.',
