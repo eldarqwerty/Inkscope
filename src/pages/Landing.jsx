@@ -3,7 +3,6 @@ import HeroDoc from '../components/HeroDoc.jsx';
 import SplitReveal from '../components/SplitReveal.jsx';
 import Reveal from '../components/Reveal.jsx';
 import CountUp from '../components/CountUp.jsx';
-import SpotlightCard from '../components/SpotlightCard.jsx';
 import { isHolidaySeason } from '../lib/season.js';
 import CheckedOn from '../components/CheckedOn.jsx';
 import LawChip from '../components/LawChip.jsx';
@@ -12,7 +11,6 @@ import { useI18n } from '../i18n.jsx';
 import { gsap, reducedMotion } from '../lib/motion.js';
 import { warmUp } from '../lib/api.js';
 import { ACTS, LAW_COUNTS, LAW_REFS, LAW_BASE_CHECKED_ON, lawLabel, lawUrl } from '../../shared/kzLaw.js';
-import { SAMPLES, SAMPLE_ORDER, sampleText } from '../samples.js';
 
 function Arrow() {
   return (
@@ -79,6 +77,7 @@ function Traps() {
               <h3 className="h3"><span className="marker-under">{t(`traps.${it.k}.h`)}</span></h3>
               <p>{t(`traps.${it.k}.p`)}</p>
               <LawChip id={it.law} />
+              <Link to={`/scan?sample=${it.k}`} className="trap-open" aria-label={`${t('samples.open')}: ${t(`sample.${it.k}`)}`}>{t('samples.open')} <Arrow /></Link>
             </article>
           ))}
         </Reveal>
@@ -161,79 +160,6 @@ function LawBase() {
         <div className="marquee-track">{makeRow(0)}{makeRow(1)}</div>
       </div>
       <p className="wrap lb-checked mono"><CheckedOn /> · {LAW_BASE_CHECKED_ON}</p>
-    </section>
-  );
-}
-
-const FEAT_ICONS = {
-  missing: <path d="M4 6h16M4 12h10M4 18h6M17 15l4 4m0-4-4 4" />,
-  lang: <path d="M3 5h10M8 3v2m3 0c-1 5-4 8-8 9m3-6c1 2 3 4 6 5m3 6 4-10 4 10m-6.5-3h5" />,
-  ask: <path d="M5 5h14v10H9l-4 4V5Zm5 4h4m-4 3h2" />,
-  say: <path d="M4 12 20 4l-4 16-4-6-8-2Zm8 2 8-10" />,
-  cal: <path d="M4 7h16v13H4V7Zm0 4h16M8 4v4m8-4v4m-6 7h4" />,
-  share: <path d="M12 4v11m-4-7 4-4 4 4M5 14v6h14v-6" />,
-};
-
-function Features() {
-  const { t, lang } = useI18n();
-  const keys = ['missing', 'lang', 'ask', 'say', 'cal', 'share'];
-  return (
-    <section className="section features">
-      <div className="wrap">
-        <div className="section-head">
-          <p className="kicker">{t('feat.kicker')}</p>
-          <SplitReveal className="h2">{t('feat.h2')}</SplitReveal>
-        </div>
-        <Reveal className="feat-grid">
-          {keys.map(k => (
-            <SpotlightCard className="feat" key={k} data-reveal>
-              <svg className="feat-ico" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                {FEAT_ICONS[k]}
-              </svg>
-              <h3 className="h3">{t(`feat.${k}.h`)}</h3>
-              <p>{t(`feat.${k}.p`)}</p>
-            </SpotlightCard>
-          ))}
-        </Reveal>
-      </div>
-    </section>
-  );
-}
-
-function Samples() {
-  const { t, lang } = useI18n();
-  return (
-    <section className="section samples" id="samples">
-      <div className="wrap">
-        <div className="section-head">
-          <p className="kicker">{t('samples.kicker')}</p>
-          <SplitReveal className="h2">{t('samples.h2')}</SplitReveal>
-        </div>
-        <Reveal className="sample-grid">
-          {SAMPLE_ORDER.map(id => {
-            const s = SAMPLES[id];
-            const hi = s.flags.filter(f => f.risk === 'high').length;
-            const viol = s.flags.filter(f => f.lawStatus === 'violates').length;
-            return (
-              <Link to={`/scan?sample=${id}`} className="sample-card" key={id} data-reveal>
-                <div className="sample-paper" aria-hidden="true">
-                  {sampleText(id, lang).split('\n').filter(Boolean).slice(0, 9).map((l, i) => <span key={i}>{l}</span>)}
-                </div>
-                <div className="sample-body">
-                  <span className="tag">{t(`res.type.${s.contractType}`)}</span>
-                  <h3 className="h3">{t(`sample.${id}`)}</h3>
-                  <p className="mono sample-d">{t(`sample.${id}.d`)}</p>
-                  <div className="sample-counts">
-                    <span className="pill pill-high">{hi} {t('res.high').toLowerCase()}</span>
-                    {viol > 0 && <span className="pill pill-law">{viol} × {t('res.status.violates').toLowerCase()}</span>}
-                  </div>
-                  <span className="sample-open">{t('samples.open')} <Arrow /></span>
-                </div>
-              </Link>
-            );
-          })}
-        </Reveal>
-      </div>
     </section>
   );
 }
@@ -322,8 +248,6 @@ export default function Landing() {
       <Traps />
       <How />
       <LawBase />
-      <Features />
-      <Samples />
       <Privacy />
       <Faq />
       <FinalCta />
