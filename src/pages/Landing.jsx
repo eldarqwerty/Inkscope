@@ -233,13 +233,64 @@ function Faq() {
   );
 }
 
+/** The last page of the sample lease: the landlord has signed, the line of the tenant is still empty. */
+function LastPage() {
+  const { lang } = useI18n();
+  const ref = useRef(null);
+  const { sourceText } = sampleAnalysis('rent', lang);
+  const lines = sourceText.slice(sourceText.search(/^7\. /m)).split('\n').filter(Boolean);
+  const [head, risky, head2, plain, ...sides] = lines;
+  useLayoutEffect(() => {
+    if (reducedMotion()) return;
+    const ctx = gsap.context(() => {
+      gsap.from(ref.current, {
+        yPercent: 45, rotation: 7, duration: 1.1, ease: 'power3.out',
+        scrollTrigger: { trigger: ref.current.parentElement, start: 'top 80%', once: true },
+      });
+    });
+    return () => ctx.revert();
+  }, []);
+  return (
+    <div className="last-page" aria-hidden="true">
+      <div className="lp-sheet" ref={ref}>
+        <b>{head}</b>
+        <p><Marked>{risky}</Marked></p>
+        <b>{head2}</b>
+        <p>{plain}</p>
+        <div className="lp-signs">
+          {sides.map((side, i) => {
+            const [who, name] = side.split(/:\s*_+\s*/);
+            return (
+              <div className="lp-sign" key={who}>
+                <span>{who}</span>
+                <span className="lp-line">
+                  {i === 0 && (
+                    <svg viewBox="0 0 120 40" width="120" height="40">
+                      <path d="M6 29C14 10 26 3 25 13 24 24 9 35 15 34c9-2 15-20 20-19 4 1-4 15 1 15 6 0 9-13 13-13 3 0-2 12 3 12 6 0 8-11 12-11 3 0 0 10 5 10 9 0 18-9 45-13" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                    </svg>
+                  )}
+                </span>
+                <span>{name}</span>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function FinalCta() {
   const { t } = useI18n();
   return (
     <section className="final">
       <div className="wrap final-inner">
-        <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
-        <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
+        <div className="final-copy">
+          <h2 className="h2 final-h">{t('hero.h1a')} <em>{t('hero.h1b')}</em></h2>
+          <Link to="/scan" className="btn btn-marker btn-lg">{t('hero.cta')} <Arrow /></Link>
+          <p className="final-micro">{t('hero.micro')}</p>
+        </div>
+        <LastPage />
       </div>
     </section>
   );

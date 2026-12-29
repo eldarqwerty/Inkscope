@@ -128,10 +128,21 @@
 
 /* closing call to action */
 .final { background: var(--night); color: white; }
-.final-inner { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 32px 48px; padding-block: clamp(56px, 8vw, 104px); }
-.final-h { flex: 1 1 0; min-width: min(100%, 560px); font-size: clamp(2.6rem, 7.2vw, 6.2rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0; }
-.final-h:lang(kk) { font-size: clamp(2.3rem, 5vw, 4.4rem); line-height: 1.08; }
-.final-inner .btn { margin-bottom: 0.7rem; }
+.final-inner { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 440px); gap: 40px clamp(32px, 5vw, 72px); }
+.final-copy { align-self: center; padding-block: clamp(56px, 6vw, 88px); }
+.final-h { font-size: clamp(2.6rem, 6.2vw, 5.4rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0 0 34px; }
+.final-h:lang(kk) { font-size: clamp(2.3rem, 4.6vw, 4rem); line-height: 1.08; }
+.final-micro { margin-top: 18px; font-size: 0.92rem; color: #aeafb6; }
+/* the sheet comes out from behind the footer line */
+.last-page { align-self: end; height: 440px; padding-top: 52px; }
+.lp-sheet { min-height: 520px; padding: 34px 34px 0; border-radius: 4px; background: #fff; color: var(--ink); font-family: var(--serif); font-size: 0.98rem; line-height: 1.5; transform: rotate(2.5deg); transform-origin: 50% 100%; }
+.lp-sheet b { display: block; margin-bottom: 6px; font-size: 0.86rem; letter-spacing: 0.02em; }
+.lp-sheet p { margin-bottom: 18px; }
+.lp-signs { display: grid; gap: 12px; margin-top: 26px; font-size: 0.86rem; }
+.lp-sign { display: grid; grid-template-columns: 100px 1fr 126px; white-space: nowrap; align-items: end; gap: 10px; }
+.lp-line { position: relative; height: 34px; border-bottom: 1.5px solid var(--ink); }
+.lp-line svg { position: absolute; left: 0; bottom: -6px; max-width: 100%; color: #23408f; }
+.lp-sign:last-child .lp-line { background: #ffdb90; }
 .final-h em { display: block; }
 
 @media (max-width: 980px) {
@@ -150,6 +161,11 @@
   .how-show { height: auto; margin-bottom: 18px; }
   .how-photo { height: 210px; }
   .how-clause { padding: 22px 0; }
+  .final-inner { grid-template-columns: 1fr; gap: 0; }
+  .final-copy { padding-bottom: 12px; }
+  .last-page { width: 100%; max-width: 440px; height: 468px; padding: 36px 14px 0 0; }
+  .lp-sheet { padding-inline: 22px; transform: rotate(1.5deg); }
+  .lp-sign { grid-template-columns: 90px 1fr 114px; gap: 8px; font-size: 0.8rem; }
   .lawbase-grid, .privacy-grid, .faq-grid { grid-template-columns: 1fr; gap: 36px; }
 }
 @media (max-width: 620px) {
