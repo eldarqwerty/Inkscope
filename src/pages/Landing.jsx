@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import HeroDoc from '../components/HeroDoc.jsx';
+import TrapObject from '../components/TrapObject.jsx';
 import SplitReveal from '../components/SplitReveal.jsx';
 import Reveal from '../components/Reveal.jsx';
 import CountUp from '../components/CountUp.jsx';
@@ -85,16 +86,17 @@ function Traps() {
           {TRAPS.map(({ id, flag }) => {
             const { title, quote } = sampleAnalysis(id, lang).flags[flag];
             return (
-              <article className="trap" key={id}>
-                <div>
+              <article className={`trap trap-${id}`} key={id}>
+                <div className="trap-text">
                   <p className="trap-type">{t(`traps.${id}.tag`)}</p>
                   <h3 className="h3"><Link to={`/scan?sample=${id}`}>{title}</Link></h3>
+                  <p className="trap-quote"><Marked>{quote}</Marked></p>
                 </div>
-                <p className="trap-quote"><Marked>{quote}</Marked></p>
-                <div>
+                <div className="trap-cost">
                   <p className="trap-sum">{t(`traps.${id}.sum`)}</p>
                   <p className="trap-note">{whole(t(`traps.${id}.note`))}</p>
                 </div>
+                <TrapObject id={id} />
               </article>
             );
           })}

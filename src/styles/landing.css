@@ -18,19 +18,31 @@
 .traps-lead { margin-top: 18px; }
 .trap-rows { margin-top: clamp(32px, 4vw, 56px); border-bottom: 1px solid var(--rule-2); }
 .trap {
-  position: relative; display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.25fr) minmax(0, 0.8fr);
-  gap: 20px clamp(28px, 4.5vw, 72px); padding: clamp(26px, 3vw, 40px) 0; border-top: 1px solid var(--rule-2);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) clamp(200px, 21vw, 260px);
+  gap: 0 clamp(28px, 4vw, 56px); align-items: center; min-height: 372px; padding: 40px 0; border-top: 1px solid var(--rule-2);
 }
 .trap-type { margin-bottom: 6px; font-size: 1rem; color: var(--muted); }
-.trap .h3 { font-size: 1.5rem; line-height: 1.2; }
+.trap .h3 { font-size: clamp(1.5rem, 2.2vw, 1.85rem); line-height: 1.18; }
 .trap .h3 a { text-decoration-color: transparent; text-decoration-thickness: 2px; text-underline-offset: 5px; transition: text-decoration-color 0.2s; }
 .trap .h3 a::after { content: ''; position: absolute; inset: 0; }
 .trap:hover .h3 a { text-decoration-color: var(--gold); }
 .trap .h3 a:focus-visible { outline: none; }
 .trap:has(a:focus-visible) { outline: 3px solid var(--gold); outline-offset: 4px; }
-.trap-quote { font-family: var(--serif); font-size: 1.2rem; line-height: 1.6; }
-.trap-sum { font-size: clamp(2.6rem, 4.2vw, 3.6rem); font-weight: 640; line-height: 1; letter-spacing: -0.04em; white-space: nowrap; }
-.trap-note { margin-top: 12px; font-size: 1rem; line-height: 1.45; color: var(--ink-2); }
+.trap-quote { margin-top: 20px; font-family: var(--serif); font-size: 1.2rem; line-height: 1.6; }
+.trap-sum { font-size: clamp(3.3rem, 6vw, 5.2rem); font-weight: 640; line-height: 1; letter-spacing: -0.04em; white-space: nowrap; }
+.trap-note { text-wrap: balance; margin-top: 16px; max-width: 30ch; font-size: 1.05rem; line-height: 1.45; color: var(--ink-2); }
+/* The lines between the rows are shelves: the keys hang from one, the clock and the coins stand on one. */
+.trap-object { --w: clamp(200px, 21vw, 260px); position: absolute; right: 0; width: var(--w); pointer-events: none; }
+.trap-object img { width: 100%; height: auto; }
+.to-rent { top: -19px; }
+.to-rent img { transform-origin: 47% 5%; }
+.to-job { --w: clamp(230px, 25vw, 310px); right: -18px; bottom: calc(var(--w) * -0.0906 - 1px); }
+.to-job img { clip-path: inset(0 0 7.86% 0); }
+.to-job i { position: absolute; left: 46.4%; bottom: 43.1%; width: 3.4%; height: 19%; margin-left: -1.7%; border-radius: 3px; background: var(--ink); transform: rotate(330deg); transform-origin: 50% 100%; filter: drop-shadow(2px 3px 2px rgba(52, 42, 24, 0.35)); }
+.to-job .to-minute { width: 2.2%; height: 26%; margin-left: -1.1%; background: #b42318; transform: none; }
+.to-loan { --w: clamp(190px, 18.5vw, 232px); right: 14px; bottom: 0; aspect-ratio: 400 / 512; }
+.to-loan i { position: absolute; inset: 20% -9% 5% 20%; border-radius: 40% 40% 20% 20%; background: rgba(52, 42, 24, 0.3); filter: blur(16px); }
+.to-loan img { position: absolute; bottom: calc(-5.6% + var(--n) * 6.95%); }
 .marked { color: inherit; background: linear-gradient(#ffdb90, #ffdb90) left 70% / 100% 78% no-repeat; }
 
 /* law chip */
@@ -115,14 +127,25 @@
 
 /* closing call to action */
 .final { background: var(--night); color: white; }
-.final-inner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 32px 48px; padding-block: clamp(56px, 8vw, 104px); }
-.final-h { font-size: clamp(2.2rem, 4.6vw, 4rem); margin: 0; }
+.final-inner { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 32px 48px; padding-block: clamp(56px, 8vw, 104px); }
+.final-h { flex: 1 1 0; min-width: min(100%, 560px); font-size: clamp(2.6rem, 7.2vw, 6.2rem); line-height: 1.02; letter-spacing: -0.035em; margin: 0; }
+.final-h:lang(kk) { font-size: clamp(2.3rem, 5vw, 4.4rem); line-height: 1.08; }
+.final-inner .btn { margin-bottom: 0.7rem; }
 .final-h em { display: block; }
 .final .snow { opacity: .28; }
 
 @media (max-width: 980px) {
   .hero-grid { grid-template-columns: 1fr; }
-  .trap { grid-template-columns: 1fr; gap: 16px; }
+  .trap { display: block; min-height: 0; padding: 30px 0 34px; }
+  .trap-cost { margin-top: 28px; }
+  .trap-object { --w: 132px; }
+  .to-rent { top: -11px; }
+  .to-job { --w: 156px; right: -14px; }
+  .to-loan { --w: 118px; right: 4px; }
+  .to-loan i { filter: blur(9px); }
+  .trap-rent .trap-type, .trap-rent .h3 { padding-right: 150px; }
+  .trap-rent .h3 { min-height: 98px; }
+  .trap-job .trap-cost, .trap-loan .trap-cost { min-height: 150px; padding-right: 146px; }
   .how-steps { grid-template-columns: 1fr; gap: 44px; }
   .how-show { height: auto; margin-bottom: 18px; }
   .how-photo { height: 210px; }
