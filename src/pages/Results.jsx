@@ -299,6 +299,8 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
       {a.local && <p className="note-sample">{labels('', 'Отвечала модель на этом компьютере. Она слабее онлайн-версии, поэтому перечитай договор сам.', 'A model on this computer answered. It is weaker than the online one, so read the contract yourself too.', 'Осы компьютердегі модель жауап берді. Ол онлайн нұсқадан әлсіз, сондықтан шартты өзіңіз де оқып шығыңыз.')}</p>}
 
+      {a.local && a.fromPhoto && <p className="error" role="alert">{labels('', 'Локальная модель часто неверно читает фото, даже чёткие. Сравни каждый пункт с бумагой или вставь текст договора.', 'The local model often misreads photos, even sharp ones. Compare every clause with the paper or paste the contract text.', 'Жергілікті модель фотоны, тіпті анық болса да, жиі қате оқиды. Әр тармақты қағазбен салыстырыңыз немесе шарт мәтінін қойыңыз.')}</p>}
+
       {a.fromPhoto && <p className="note-sample">{labels('', 'Текст прочитан с фото. Сверь суммы и даты с оригиналом.', 'The text was read from your photo. Check the sums and dates against the original.', 'Мәтін фотодан оқылды. Сомалар мен күндерді түпнұсқамен салыстырыңыз.')}{a.sourceText.includes('[?]') && labels('', ' Знак [?] стоит там, где прочитать не удалось.', ' [?] marks what could not be read.', ' [?] белгісі оқылмаған жерді көрсетеді.')}</p>}
 
       <Verdict a={a} />

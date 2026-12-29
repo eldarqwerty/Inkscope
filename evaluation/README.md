@@ -71,6 +71,17 @@ Page images, the same 12 fictional contracts of the youth set in five quality le
 
 Three of the four misses in the first column come from one contract that got no answer because the model was overloaded, so part of the gain may be chance. The damage on the pages is simulated.
 
+Offline mode with `gemma4:e4b` (Q4_K_M) on a 4-core server without a graphics card, the first eight contracts of the list above (`ONE=1 node scripts/score-ai.mjs 19 9001 --only 8 --site http://127.0.0.1:3000`), compared with the online model on the same eight:
+
+| | gemma4:e4b, offline | gemini-3.5-flash-lite |
+| --- | --- | --- |
+| Risks found by the model alone | 14 of 17 (82%) | 16 of 17 (94%) |
+| With fixed rules (tuned on these templates) | 17 of 17 | 17 of 17 |
+| Marks that match a label | 17 of 25 | 17 of 17 |
+| Time per contract | 2 to 9 minutes | seconds |
+
+One clean page image was read badly offline. "Not returned in full or in part" became "returned not in full but in part", and the year was wrong. The report now warns about this. Paste text in offline mode.
+
 Run `node scripts/build-law-base.mjs` to download the acts again and rebuild `server/law/laws.json`. The file stores the date of each edition. The texts come from adilet.zan.kz.
 
 ## Synthetic contracts
