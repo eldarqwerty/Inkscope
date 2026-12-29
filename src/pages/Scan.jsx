@@ -187,6 +187,7 @@ function Input({ onResult, onSample, history, setHistory }) {
               onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
             <input ref={cameraRef} disabled={preparing} type="file" hidden accept="image/*" capture="environment"
               onChange={e => { addFiles(e.target.files); e.target.value = ''; }} />
+            <p className="scan-quality">{t('scan.quality')}</p>
             {preparing && <p role="status">{l('', 'Готовим файлы…', 'Preparing files…', 'Файлдар дайындалуда…')}</p>}
             {texts.length > 0 && <details className="masked"><summary>{l('preview')}</summary><pre>{texts.map(i => i.text).join('\n\n')}</pre></details>}
           </>) : (<>
@@ -294,6 +295,7 @@ export default function Scan() {
         <div hidden={Boolean(state.loading)}>
         <header className="page-head">
           <h1 className="h1">{t('scan.h1')}</h1>
+          <p className="scan-focus">{whole(t('scan.focus'))}</p>
           {STATIC && <p className="note-sample">{t('scan.staticBanner')}</p>}
         </header>
         <Input

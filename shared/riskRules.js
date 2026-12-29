@@ -19,7 +19,7 @@ const NO_CONSENT = /без (?:\S+ ){0,3}(?:согласи|согласован|�
 const FORBIDDEN = /не (?:вправе|может|могут|должн\S*|допускается|имеет права)|запрещ/iu;
 const protects = text => FORBIDDEN.test(text) || (CONSENT.test(text) && !NO_CONSENT.test(text));
 
-const LANDLORD = 'наймодател|арендодател|хозя|собственник|администраци';
+const LANDLORD = 'наймодател|арендодател|хозя|собственник|владел(?:ец|ьц)|администраци';
 const RISE = 'дорожа|вырас|повы[шс]|увелич|подн(?:ять|им)|пересматрива|пересмотр|изменить|изменять|изменяет|поменять|меняет|менять';
 const PAY = 'плат[ауые]|арендн\\S* плат|стоимост|цен[ауы]|аренд[ауы]';
 
@@ -27,7 +27,9 @@ const daily = /кажд\S* день|(?:в |за (?:кажд\S* )?)(?:день|д
 const PENALTY = /опоздан|пен[яюией]|неустойк|штраф|просроч/iu;
 function dailyRate(text) {
   if (!PENALTY.test(text) || !daily.test(text)) return 0;
-  return Math.max(0, ...[...text.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:\([^)]*\)\s*)?(?:%|процент)/giu)].map(m => num(m[1])));
+  // "но не больше 10% в год" is a cap, not a daily rate.
+  const rate = text.replace(/не (?:более|больше|выше|свыше) (?:чем )?\d+(?:[.,]\d+)?\s*(?:%|процент\S*)[^.;]{0,60}(?:в|за) (?:\S+ )?год/giu, '');
+  return Math.max(0, ...[...rate.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:\([^)]*\)\s*)?(?:%|процент)/giu)].map(m => num(m[1])));
 }
 
 const RULES = [
@@ -38,7 +40,7 @@ const RULES = [
       && /не (?:возвраща|верн|отда|подлежит возврат)|возврату не подлеж|оста[её]тся у|сгора|удерж\S*[^.;]{0,30}(?:полност|целиком|без объяснен)|полност\S*[^.;]{0,20}удержива|без возврата|при любом износ|за износ/iu.test(text),
     not: text => /не (?:оплачен|вносит)|за вычетом/iu.test(text) },
   { id: 'major-repairs', types: ['rent'], law: 'CCS-552', status: 'below_default', risk: 'high',
-    is: text => /капитальн\S*[^.;]{0,20}ремонт|ремонт\S*[^.;]{0,30}капитальн|(?:труб|сантехник|холодильник|стиральн|бытов\S* техник)/iu.test(text) && /возлага\S* на (?:нанимател|арендатор|жильц)|за (?:свои деньги|сч[её]т (?:нанимател|арендатор|жильц))|(?:нанимател|арендатор|жил[её]ц)\S*[^.;]{0,30}за (?:свои деньги|свой|собственный) сч[её]т|(?:оплачива|нес[её]т)\S* (?:нанимател|арендатор|жил[её]ц)|(?:нанимател|арендатор|жил[её]ц)\S* (?:сам )?(?:оплачива|нес[её]т|выполня)/iu.test(text),
+    is: text => /капитальн\S*[^.;]{0,20}ремонт|ремонт\S*[^.;]{0,30}капитальн|(?:труб|батаре|радиатор|сантехник|холодильник|стиральн|бытов\S* техник)/iu.test(text) && /возлага\S* на (?:нанимател|арендатор|жильц)|за (?:свои деньги|собственные деньги|сч[её]т (?:нанимател|арендатор|жильц))|(?:нанимател|арендатор|жил[её]ц)\S*[^.;]{0,30}за (?:свои деньги|свой|собственный) сч[её]т|(?:оплачива|нес[её]т)\S* (?:нанимател|арендатор|жил[её]ц)|(?:нанимател|арендатор|жил[её]ц)\S* (?:сам )?(?:оплачива|нес[её]т|выполня)/iu.test(text),
     not: text => /капитальн\S*[^.;]{0,40}(?:наймодател|арендодател|хозя)|(?:наймодател|арендодател|хозя)\S*[^.;]{0,60}капитальн|не по вине/iu.test(text) },
   { id: 'eviction', types: ['rent'], law: 'CCS-556', status: 'unclear', risk: 'high',
     is: text => (new RegExp(`(?:${LANDLORD})\\S*[^.;]{0,90}(?:расторг|расторж|прекра|высел|освобо|отказаться от (?:исполнения )?договора)|(?:расторг|прекраща|освобо)\\S*[^.;]{0,60}(?:${LANDLORD})`, 'iu').test(text))
@@ -67,7 +69,7 @@ const RULES = [
     },
     not: text => /не (?:более|превыша|должн)|суммированн/iu.test(text) },
   { id: 'unpaid-overtime', types: ['job'], law: 'LC-77', status: 'violates', risk: 'high',
-    is: text => /сверхурочн|выходн|суббот|воскресен|праздничн|задержива\S* (?:после|на работе)|остаётся после|переработ/iu.test(text)
+    is: text => /сверхурочн|выходн|суббот|воскресен|праздничн|задержива\S* (?:после|на работе)|после смены|остаётся после|переработ/iu.test(text)
       && /не (?:оплачива|предусмотрен|компенсир)|без (?:\S+ )?(?:оплаты|доплаты)|без (?:(?:его |е[её] |письменного )?согласия)|бесплатно|вход\S* в оклад|по (?:перв\S* )?требованию/iu.test(text),
     not: text => /только (?:с|по) \S*\s*соглас/iu.test(text) },
   { id: 'late-salary', types: ['job'], law: 'LC-113', status: 'violates', risk: 'high',
@@ -78,8 +80,8 @@ const RULES = [
     },
     not: () => false },
   { id: 'deductions', types: ['job'], law: 'LC-115', status: 'violates', risk: 'high',
-    is: text => /удерж(?:ив|ан)|вычита|вычет|снима\S*|высчит|оплачива\S*[^.;]{0,30}из зар|из (?:его |е[её] )?зарплат/iu.test(text) && /зар(?:аботн\S* )?плат|зарплат|оклад/iu.test(text)
-      && (NO_CONSENT.test(text) || /штраф|недостач|опоздан|ущерб|разбит|нарушен|порч|дресс/iu.test(text)),
+    is: text => /удерж(?:ив|ан)|вычита|вычет|теря\S* (?:часть|половин)|снима\S*|высчит|оплачива\S*[^.;]{0,30}из зар|из (?:его |е[её] )?зарплат/iu.test(text) && /зар(?:аботн\S* )?плат|зарплат|оклад/iu.test(text)
+      && (NO_CONSENT.test(text) || /штраф|недостач|опоздан|ущерб|разбит|нарушен|(?<!\p{L})брак|порч|дресс/iu.test(text)),
     not: text => /налог|алимент|решени\S* суд|(?:только|лишь)[^.;]{0,30}(?:закон|соглас)|с (?:письменного )?согласия/iu.test(text) },
   { id: 'short-leave', types: ['job'], law: 'LC-88', status: 'violates', risk: 'high',
     is: text => {
@@ -105,9 +107,9 @@ const RULES = [
     is: text => /досрочн|раньше/iu.test(text) && /комисси|штраф|неустойк|пеня|плата|за весь срок|пересч[её]ту не|не пересчит|доплач|доплат/iu.test(text),
     not: text => /без (?:\S+ ){0,2}(?:комисси|штраф|плат|неустойк)|не (?:взима|уплачива|начисля)|за фактическ/iu.test(text) },
   { id: 'rate-hidden', types: ['loan'], law: 'MF-5', status: 'violates', risk: 'high',
-    is: text => /эффективн\S* ставк|гэсв/iu.test(text) && /после (?:получен|подписан|заключен|выдач)|по запросу|не указ/iu.test(text), not: () => false },
+    is: text => /эффективн\S* ставк|гэсв|переплат/iu.test(text) && /после (?:получен|подписан|заключен|выдач)|по запросу|не указ/iu.test(text), not: () => false },
   { id: 'data-sharing', types: ['loan', 'other'], law: 'PD-15', status: 'unclear', risk: 'high',
-    is: text => /задолженност|просроч|долг/iu.test(text) && /родствен|родител|начальник|коллег|работодател|контактн\S* лиц|друзь|знаком/iu.test(text) && /звон|сообща|уведомля|переда|информир|согласие/iu.test(text),
+    is: text => /задолженност|просроч|долг/iu.test(text) && /родствен|родител|начальник|коллег|работодател|контактн\S* лиц|контактам|друзь|знаком/iu.test(text) && /звон|сообща|пишет|рассказ|уведомля|переда|информир|согласие/iu.test(text),
     not: text => FORBIDDEN.test(text) },
 
   { id: 'no-refund', types: ['other'], law: 'CP-8-1', status: 'unclear', risk: 'high',
@@ -132,7 +134,7 @@ const RULES = [
   { id: 'id-kept', types: ['other', 'rent', 'job'], law: '', status: 'none', risk: 'high',
     is: text => /удостоверени\S*|паспорт/iu.test(text) && /оста[её]тся|в залог|удержива|хранится|забира/iu.test(text), not: text => /копи|фотоснимок/iu.test(text) },
   { id: 'no-court', types: ['rent', 'job', 'loan', 'other'], law: 'CCG-8', status: 'unclear', risk: 'high',
-    is: text => /отказыва\S*[^.;]{0,70}(?:(?<!\p{L})суд|(?<!\p{L})иск)|не (?:вправе|может|имеет права)[^.;]{0,20}обра\S* в суд|в суд (?:\S+ )?не ид|(?:обязуется )?не (?:подава|обраща)\S*[^.;]{0,20}(?:иск|в суд)/iu.test(text), not: () => false },
+    is: text => /(?:отказыва|теря|лиша)\S*[^.;]{0,70}(?:(?<!\p{L})суд|(?<!\p{L})иск)|не (?:вправе|может|имеет права)[^.;]{0,20}(?:обра|оспор|пода)[^.;]{0,40}(?<!\p{L})суд|в суд (?:\S+ )?не ид|(?:обязуется )?не (?:подава|обраща)\S*[^.;]{0,20}(?:иск|в суд)/iu.test(text), not: () => false },
   { id: 'unilateral-change', types: ['rent', 'other'], law: 'CCG-401', status: 'unclear', risk: 'high',
     is: text => near('измен|поменя|меня', 'услови', 40).test(text) && /односторонн|вправе|может|право/iu.test(text), not: protects },
   { id: 'unilateral-change', types: ['job'], law: 'LC-33', status: 'unclear', risk: 'high',
@@ -204,13 +206,15 @@ const PRIVATE_LOAN = {
   'rate-hidden': { law: 'CCS-725-1', status: 'unclear' },
 };
 
-const sentences = clause => clause.split(/(?<=[.;!?])\s+(?=[\p{Lu}«"])/u);
+export const sentences = clause => clause.split(/(?<=[.;!?])\s+(?=[\p{Lu}«"])/u);
+
+// The microfinance law does not cover a loan from a bank or from another person.
+export const isMicroloan = text => /микрокредит|микрофинанс|микроза[её]м|(?<!\p{L})мфо(?!\p{L})/iu.test(text);
 
 // [{ id, law, status, risk, quote }], at most one per clause and risk.
 export function findRisks(text, type = contractType(text)) {
   const found = [], seen = new Set();
-  // The microfinance law does not cover a loan from a bank or from another person.
-  const outsideMf = type === 'loan' && !/микрокредит|микрофинанс|микроза[её]м|(?<!\p{L})мфо(?!\p{L})/iu.test(text);
+  const outsideMf = type === 'loan' && !isMicroloan(text);
   for (const clause of clauses(text)) {
     const parts = sentences(clause);
     for (const [i, quote] of parts.entries()) {

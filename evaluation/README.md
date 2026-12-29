@@ -71,6 +71,19 @@ Page images, the same 12 fictional contracts of the youth set in five quality le
 
 Three of the four misses in the first column come from one contract that got no answer because the model was overloaded, so part of the gain may be chance. The damage on the pages is simulated.
 
+### Second look at the model's answers
+
+`server/law/fit.js` checks every mark of the model with fixed rules: an article about another subject is replaced, "violates" stays only for articles with a hard limit, and marks on plainly fair clauses are removed. The live site answered five sets of new clauses for leases, jobs and microloans (`clauses-main.json`) and 12 template contracts once. The same answers were then scored without and with the check:
+
+| | Without | With |
+| --- | --- | --- |
+| Expected article cited, risks that were found | 103 of 109 | 108 of 109 |
+| Marks on fair clauses (72 separate clauses, plus the fair clauses of the 12 templates) | 3 | 0 |
+
+These figures are optimistic, because the misses of each set were used to improve the check. On the last set, scored before such changes, the articles were already right without the check (18 of 18), and the first version of the check removed one correct link. That was the reason to never remove a hand-checked article without a clear sign of another subject.
+
+`node scripts/score-fit.mjs` needs no key. None of 2,154 labelled risks is taken for a fair clause, and correct articles stay in place.
+
 Offline mode with `gemma4:e4b` (Q4_K_M) on a 4-core server without a graphics card, the first eight contracts of the list above (`ONE=1 node scripts/score-ai.mjs 19 9001 --only 8 --site http://127.0.0.1:3000`), compared with the online model on the same eight:
 
 | | gemma4:e4b, offline | gemini-3.5-flash-lite |

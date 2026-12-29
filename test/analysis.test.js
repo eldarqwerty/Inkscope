@@ -35,8 +35,8 @@ test('API checks source evidence before returning the report', async t => {
   const reply = { isContract: true, summary: { overview: 'Тест', contractType: 'job' },
     financialTerms: [{ key: 'salary', literal: '280 000', quote: 'Оклад 280 000 тенге в месяц.' }],
     flags: [
-    { ...flag, quote: 'Срок составляет 3 месяца', replacement: 'Срок составляет 1 месяц' },
-    { ...flag, quote: 'Срок составляет 6 месяцев' }
+    { ...flag, quote: 'Испытательный срок составляет 5 месяцев', replacement: 'Срок составляет 1 месяц' },
+    { ...flag, quote: 'Испытательный срок составляет 6 месяцев' }
   ] };
   const model = t.mock.method(globalThis, 'fetch', async () => Response.json({
     candidates: [{ content: { role: 'model', parts: [{ text: JSON.stringify(reply) }] }, finishReason: 'STOP' }]
@@ -45,14 +45,14 @@ test('API checks source evidence before returning the report', async t => {
   assert.equal(over.status, 413);
   assert.equal((await over.json()).error, 'text_too_long');
   assert.equal(model.mock.callCount(), 0);
-  const source = 'Трудовой договор. Срок  составляет\n3 месяца. Оклад 280 000 тенге в месяц.';
+  const source = 'Трудовой договор. Испытательный срок  составляет\n5 месяцев. Оклад 280 000 тенге в месяц.';
   const res = await analyze(source.padStart(TEXT_LIMIT, 'а'));
   assert.equal(res.status, 200);
   const { flags, financialTerms } = await res.json();
   assert.equal(financialTerms.salary.value, 280000);
   assert.equal(financialTerms.salary.matched, true);
   assert.equal(flags[0].replacement, 'Срок составляет 1 месяц');
-  assert.equal(flags[0].quote, 'Срок  составляет\n3 месяца');
+  assert.equal(flags[0].quote, 'Испытательный срок  составляет\n5 месяцев');
   assert.equal(flags[0].lawStatus, 'violates');
   assert.equal(flags[1].quote, '');
   assert.equal(flags[1].lawStatus, 'unclear');

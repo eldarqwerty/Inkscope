@@ -15,6 +15,7 @@ import { GoogleGenAI, ThinkingLevel, Type } from '@google/genai';
 import { LAW_REFS } from '../shared/kzLaw.js';
 import { contractType, searchReport } from '../shared/lawSearch.js';
 import { addMissedRisks, findRisks } from '../shared/riskRules.js';
+import { reviewFlags } from './law/fit.js';
 import { lawDetails, lawsForPrompt, retrieveLaws, searchLaws } from './law/search.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
 import { firstAnswer } from './race.js';
@@ -591,7 +592,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     }
     const analysis = sanitizeAnalysis(raw, jurisdiction, laws.ids);
     if (source) analysis.flags = groundFlags(source, analysis.flags);
-    if (source && jurisdiction === 'KZ') analysis.flags = addMissedRisks(source, analysis.flags, lang);
+    if (source && jurisdiction === 'KZ') analysis.flags = addMissedRisks(source, reviewFlags(source, analysis.flags), lang);
     analysis.flags = withLaw(analysis.flags, lang);
     analysis.missing = withLaw(analysis.missing, lang);
     analysis.financialTerms = contractTerms(analysis.summary.contractType, raw.financialTerms, source);

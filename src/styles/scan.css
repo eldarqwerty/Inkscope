@@ -37,7 +37,8 @@
 .files .linkbtn { grid-area: act; }
 .files .iconbtn { grid-area: x; }
 
-.scan-privacy { max-width: 62ch; color: var(--ink-2); }
+.scan-privacy, .scan-focus { max-width: 62ch; color: var(--ink-2); }
+.scan-quality { max-width: 62ch; padding-left: 14px; border-left: 4px solid var(--gold); }
 .error { background: var(--red-soft); color: #8a1b12; border-left: 5px solid var(--red); padding: 12px 16px; border-radius: var(--r-sm); font-weight: 550; }
 .scan-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 .scan-go .btn:disabled { opacity: 1; border-color: transparent; background: #cfccc0; color: #5b5d63; }
