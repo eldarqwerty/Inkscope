@@ -139,3 +139,9 @@ test('API answers with rules and law search when the model is unavailable', asyn
   assert.match(gym.flags[1].law.text, /вреда жизни, здоровью/);
   assert.equal((await analyze('Рецепт борща: свёкла, капуста, картофель и немного терпения.')).status, 503);
 });
+
+test('the numbers on the site match the law base', async () => {
+  const { lawCounts } = await import('../server/law/search.js');
+  const { LAW_COUNTS } = await import('../shared/kzLaw.js');
+  assert.deepEqual(LAW_COUNTS, lawCounts());
+});

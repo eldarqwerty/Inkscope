@@ -11,10 +11,8 @@ import { Link } from '../lib/router.jsx';
 import { useI18n } from '../i18n.jsx';
 import { gsap, reducedMotion } from '../lib/motion.js';
 import { warmUp } from '../lib/api.js';
-import { ACTS, LAW_REFS, LAW_BASE_CHECKED_ON, lawLabel, lawUrl } from '../../shared/kzLaw.js';
+import { ACTS, LAW_COUNTS, LAW_REFS, LAW_BASE_CHECKED_ON, lawLabel, lawUrl } from '../../shared/kzLaw.js';
 import { SAMPLES, SAMPLE_ORDER, sampleText } from '../samples.js';
-
-const LAW_COUNT = Object.keys(LAW_REFS).length;
 
 function Arrow() {
   return (
@@ -148,15 +146,15 @@ function LawBase() {
             {t('law.h2a')} <em>{t('law.h2b')}</em>
           </SplitReveal>
           <p className="lead lead-light">{t('law.p')}</p>
+          <p className="lb-note">{t('law.note')}</p>
           <p className="lb-acts mono">
             {Object.values(ACTS).map(a => a.name[lang] || a.name.en).join(' · ')}
           </p>
         </div>
         <Reveal className="lb-stats">
-          <div className="lb-stat" data-reveal><CountUp to={LAW_COUNT} className="lb-num" /><span>{t('law.stat1')}</span></div>
-          <div className="lb-stat" data-reveal><CountUp to={3} className="lb-num" /><span>{t('law.stat2')}</span></div>
-          <div className="lb-stat" data-reveal><CountUp to={3} className="lb-num" /><span>{t('law.stat3')}</span></div>
-          <div className="lb-stat" data-reveal><span className="lb-num">0</span><span>{t('law.stat4')}</span></div>
+          {['acts', 'stored', 'searched', 'explained'].map((key, i) => (
+            <div className="lb-stat" data-reveal key={key}><CountUp to={LAW_COUNTS[key]} className="lb-num" /><span>{t(`law.stat${i + 1}`)}</span></div>
+          ))}
         </Reveal>
       </div>
       <div className="marquee" aria-label={t('law.kicker')}>

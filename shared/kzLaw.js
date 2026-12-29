@@ -1,9 +1,12 @@
-// Curated base of Kazakhstan law articles that inkscope is allowed to cite.
-// Every entry was checked against the official text on adilet.zan.kz.
-// The AI model may only reference these ids; anything else is dropped by the server,
-// so a flag can never point to an article that does not exist.
+// Short explanations of 25 articles, written by us and compared with the official text on
+// adilet.zan.kz. A lawyer has not reviewed them. The other articles that the search can find
+// (server/law) have no explanation of ours: the report shows an extract of the official text.
+// The model may cite only the ids it was given for this contract; the server drops the rest.
 
 export const LAW_BASE_CHECKED_ON = '2026-12-08';
+
+// What the site says about the base. test/lawSearch.test.js compares it with the real data.
+export const LAW_COUNTS = { acts: 8, stored: 1757, searched: 792, explained: 25 };
 
 export const ACTS = {
   LC: {

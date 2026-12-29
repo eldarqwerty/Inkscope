@@ -231,3 +231,12 @@ export function lawDetails(items, lang = 'ru') {
   return out;
 }
 export const lawEditions = () => load().editions;
+export function lawCounts() {
+  const { byId } = load();
+  return {
+    acts: new Set([...byId.values()].map(law => law.act)).size,
+    stored: byId.size,
+    searched: [...byId.values()].filter(law => RELEVANT[law.act](parseInt(law.n, 10))).length,
+    explained: Object.keys(LAW_REFS).length,
+  };
+}
