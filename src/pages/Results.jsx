@@ -297,6 +297,8 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
       {a.engine === 'search' && <p className="note-sample">{labels('', 'ИИ не ответил. Показываем то, что нашли правила и поиск по законам.', 'The AI did not answer. These are the results of fixed rules and a law search.', 'ЖИ жауап бермеді. Ережелер мен заң іздеуінің нәтижесі көрсетілген.')}</p>}
 
+      {a.local && <p className="note-sample">{labels('', 'Отвечала модель на этом компьютере. Она слабее онлайн-версии, поэтому перечитай договор сам.', 'A model on this computer answered. It is weaker than the online one, so read the contract yourself too.', 'Осы компьютердегі модель жауап берді. Ол онлайн нұсқадан әлсіз, сондықтан шартты өзіңіз де оқып шығыңыз.')}</p>}
+
       {a.fromPhoto && <p className="note-sample">{labels('', 'Текст прочитан с фото. Сверь суммы и даты с оригиналом.', 'The text was read from your photo. Check the sums and dates against the original.', 'Мәтін фотодан оқылды. Сомалар мен күндерді түпнұсқамен салыстырыңыз.')}{a.sourceText.includes('[?]') && labels('', ' Знак [?] стоит там, где прочитать не удалось.', ' [?] marks what could not be read.', ' [?] белгісі оқылмаған жерді көрсетеді.')}</p>}
 
       <Verdict a={a} />

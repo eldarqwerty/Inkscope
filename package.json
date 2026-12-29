@@ -9,6 +9,7 @@
     "dev": "concurrently -k \"node --watch server/index.js\" \"vite\"",
     "build": "vite build",
     "start": "node server/index.js",
+    "offline": "node scripts/offline.mjs",
     "check": "node --check server/index.js && vite build",
     "build:static": "VITE_STATIC=1 VITE_HASH_ROUTER=1 vite build --base ./ --outDir dist-static"
   },

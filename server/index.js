@@ -17,6 +17,7 @@ import { contractType, searchReport } from '../shared/lawSearch.js';
 import { addMissedRisks, findRisks } from '../shared/riskRules.js';
 import { lawDetails, lawsForPrompt, retrieveLaws, searchLaws } from './law/search.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
+import { ollamaEnabled, ollamaJson, ollamaModel, ollamaOnly } from './ollama.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(__dirname, '..', 'dist');
@@ -194,7 +195,27 @@ async function discoverModels() {
   return ids;
 }
 
+// Online model first, then the one on this computer. After a failure the online model is left
+// alone for a minute, so without internet every step does not wait for it again.
+let onlineAgainAt = 0;
+const localReplies = new WeakSet();
 async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_MS) {
+  if (!ollamaEnabled()) return callOnline(systemInstruction, parts, schema, budget);
+  if (!ollamaOnly() && (process.env.GEMINI_API_KEY || alemEnabled()) && Date.now() >= onlineAgainAt) {
+    try {
+      return await callOnline(systemInstruction, parts, schema, budget);
+    } catch (err) {
+      onlineAgainAt = Date.now() + 60000;
+      console.warn('[inkscope] online model failed, using the local one:', err?.code || '');
+    }
+  }
+  const out = await ollamaJson(systemInstruction, parts, schema);
+  usedModel.set(out, ollamaModel());
+  localReplies.add(out);
+  return out;
+}
+
+async function callOnline(systemInstruction, parts, schema, budget) {
   // With an Alem key, text never falls back to Gemini: a silent switch would send it abroad.
   if (alemEnabled() && parts.every(part => typeof part.text === 'string')) {
     await reserveCall();
@@ -501,7 +522,7 @@ async function readPages(parts) {
     const typed = parts.filter(part => part.text).map(part => part.plain);
     return redact([...typed, ...read].join('\n\n').replace(/\r\n?/g, '\n').trim()).slice(0, TEXT_LIMIT);
   } catch (err) {
-    if (err.code === 'rate_limited' || err.code === 'ai_key_invalid') throw err;
+    if (['rate_limited', 'ai_key_invalid', 'ollama_photo', 'ollama_off', 'ollama_model'].includes(err.code)) throw err;
     console.warn('[inkscope] reading pages failed:', err?.code || '');
     return '';
   }
@@ -557,7 +578,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.array('files', 8), asyn
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    res.json({ ...analysis, ...fromPhoto, jurisdiction, lang, model: usedModel.get(raw) || '' });
+    res.json({ ...analysis, ...fromPhoto, jurisdiction, lang, model: usedModel.get(raw) || '', local: localReplies.has(raw) });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
@@ -607,7 +628,7 @@ ${lawsForPrompt(hits.map(hit => hit.id), hits)}` : 'Set lawRefId to "". Do not c
 
 
 app.get('/api/health', (_req, res) => {
-  res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) || alemEnabled() });
+  res.json({ ok: true, ai: Boolean(process.env.GEMINI_API_KEY) || alemEnabled() || ollamaEnabled(), local: ollamaOnly() });
 });
 
 // Keep diagnostics off hosted deployments even when NODE_ENV is unset.
