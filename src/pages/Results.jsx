@@ -3,6 +3,7 @@ import { Costs, RuleChecks } from './Tools.jsx';
 import { useLabels } from '../lib/labels.js';
 import { matchQuotes } from '../../shared/evidence.js';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useI18n } from '../i18n.jsx';
 import LawChip from '../components/LawChip.jsx';
 import { askContract, STATIC } from '../lib/api.js';
@@ -114,43 +115,48 @@ function Ledger({ a }) {
   );
 }
 
-function FlagCard({ f, i, selected, matched, found, onJump, copied, copy }) {
+function FlagCard({ f, i, open, onToggle, selected, matched, found, onJump, copied, copy }) {
   const { t } = useI18n();
   return (
     <article tabIndex={-1} className={`flag is-${f.risk}${selected ? " is-selected" : ""}`} id={`flag-${i}`} data-reveal>
-      <header className="flag-head">
-        <span className={`pill pill-${f.risk}`}>{t(`res.${f.risk}`)}</span>
-        <span className="flag-n mono">{String(i + 1).padStart(2, '0')}</span>
-      </header>
-      <h3 className="flag-title">{f.title}</h3>
-      <p className="flag-expl">{f.explanation}</p>
-      {matched === false && <p className="unmatched">{t('res.unmatched')}</p>}
-      {f.quote && matched !== false && (
-        <figure className="quote">
-          <figcaption className="quote-cap">
-            {matched ? t('res.quote') : t('res.fileQuote')}
-            {found && (
-              <button type="button" className="textbtn quote-jump" onClick={() => onJump(i)}>{t('res.show')} ↘</button>
-            )}
-          </figcaption>
-          <blockquote><mark className={`hl hl-${f.risk}`}>{f.quote}</mark></blockquote>
-        </figure>
-      )}
-      {f.lawRefId && (
-        <div className="flag-law">
-          <span className="flag-sublabel">{t('res.law')}</span>
-          <LawChip id={f.lawRefId} law={f.law} status={f.lawStatus} showRule />
-        </div>
-      )}
-      {f.whatToSay && (
-        <details className="say">
-          <summary>{t('res.say')}</summary>
-          <p>{f.whatToSay}</p>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(`say-${i}`, f.whatToSay)}>
-            {copied === `say-${i}` ? t('res.copied') : t('res.copyMsg')}
-          </button>
-        </details>
-      )}
+      <h3 className="flag-title">
+        <button type="button" className="flag-toggle" aria-expanded={open} aria-controls={`flag-body-${i}`} onClick={() => onToggle(i)}>
+          <span className="flag-n mono">{String(i + 1).padStart(2, '0')}</span>
+          <span className="flag-name">{f.title}</span>
+          <span className={`pill pill-${f.risk}`}>{t(`res.${f.risk}`)}</span>
+          <span className="flag-arrow" aria-hidden="true" />
+        </button>
+      </h3>
+      <div className="flag-body" id={`flag-body-${i}`} hidden={!open}>
+        <p className="flag-expl">{f.explanation}</p>
+        {matched === false && <p className="unmatched">{t('res.unmatched')}</p>}
+        {f.quote && matched !== false && (
+          <figure className="quote">
+            <figcaption className="quote-cap">
+              {matched ? t('res.quote') : t('res.fileQuote')}
+              {found && (
+                <button type="button" className="textbtn quote-jump" onClick={() => onJump(i)}>{t('res.show')} ↘</button>
+              )}
+            </figcaption>
+            <blockquote><mark className={`hl hl-${f.risk}`}>{f.quote}</mark></blockquote>
+          </figure>
+        )}
+        {f.lawRefId && (
+          <div className="flag-law">
+            <span className="flag-sublabel">{t('res.law')}</span>
+            <LawChip id={f.lawRefId} law={f.law} status={f.lawStatus} showRule />
+          </div>
+        )}
+        {f.whatToSay && (
+          <div className="say">
+            <span className="flag-sublabel">{t('res.say')}</span>
+            <p>{f.whatToSay}</p>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => copy(`say-${i}`, f.whatToSay)}>
+              {copied === `say-${i}` ? t('res.copied') : t('res.copyMsg')}
+            </button>
+          </div>
+        )}
+      </div>
     </article>
   );
 }
@@ -238,6 +244,10 @@ export default function Results({ analysis: a, onBack, attachments }) {
   const [copied, copy] = useCopy();
   const labels = useLabels();
   const [selected, select] = useState(null);
+  // The first risk is open, so it is clear that the others open too.
+  const [open, setOpen] = useState(() => new Set([0]));
+  const allOpen = open.size === a.flags.length;
+  const toggle = i => setOpen(prev => { const next = new Set(prev); if (!next.delete(i)) next.add(i); return next; });
   const docRef = useRef(null);
   const root = useRef(null);
   const { segs, found, matches } = useMemo(() => (a.sourceText ? segmentText(a.sourceText, a.flags) : { segs: [], found: new Set() }), [a]);
@@ -265,6 +275,7 @@ export default function Results({ analysis: a, onBack, attachments }) {
 
   const showFlag = i => {
     select(i);
+    flushSync(() => setOpen(prev => new Set(prev).add(i)));
     root.current.querySelector(`#flag-${i}`)?.focus({ preventScroll: true });
     scrollToTarget(`#flag-${i}`, -110);
   };
@@ -304,28 +315,22 @@ export default function Results({ analysis: a, onBack, attachments }) {
       {a.fromPhoto && <p className="note-sample">{labels('', 'Текст прочитан с фото. Сверь суммы и даты с оригиналом.', 'The text was read from your photo. Check the sums and dates against the original.', 'Мәтін фотодан оқылды. Сомалар мен күндерді түпнұсқамен салыстырыңыз.')}{a.sourceText.includes('[?]') && labels('', ' Знак [?] стоит там, где прочитать не удалось.', ' [?] marks what could not be read.', ' [?] белгісі оқылмаған жерді көрсетеді.')}</p>}
 
       <Verdict a={a} />
-      <Review key={a.sampleId ? a.sampleId + a.lang : "report"} analysis={a} />
-      <Ledger a={a} />
-      <details className="cost-details"><summary>{labels('costs')} · ₸</summary><Costs /></details>
-      {a.jurisdiction === 'KZ' && a.sourceText && <RuleChecks text={a.sourceText} />}
-
       <div className={`res-body ${segs.length ? 'has-doc' : ''}`}>
         <div className="res-col">
           {a.flags.length > 0 && <h2 className="h3 block-h">{t('res.flags')}</h2>}
-          {matches && a.flags.length > 0 && (
-            <div className="evidence">
-              <strong className="mono">{matches.filter(Boolean).length} / {matches.length}</strong>
-              <span>{t('res.evidence')}</span>
-            </div>
-          )}
           <div className="flags">
             {a.flags.map((f, i) => (
-              <FlagCard key={i} selected={selected === i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
+              <FlagCard key={i} open={open.has(i)} onToggle={toggle} selected={selected === i} f={f} i={i} matched={matches && Boolean(matches[i])} found={found.has(i)} onJump={jump} copied={copied} copy={copy} />
             ))}
           </div>
-          <Missing a={a} />
-          {a.sourceText?.length >= 40 || attachments?.length ? <Ask a={a} attachments={attachments} /> : <p className="muted small">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
-          <p className="disclaimer">{t('res.disclaimer')}</p>
+          {a.flags.length > 0 && (
+            <div className="flags-foot">
+              {matches && <p className="small muted"><strong className="mono">{matches.filter(Boolean).length} / {matches.length}</strong> {t('res.evidence')}</p>}
+              {a.flags.length > 1 && <button type="button" className="textbtn" onClick={() => setOpen(new Set(allOpen ? [] : a.flags.keys()))}>
+                {allOpen ? labels('', 'Свернуть все', 'Close all', 'Бәрін жабу') : labels('', 'Раскрыть все', 'Open all', 'Бәрін ашу')}
+              </button>}
+            </div>
+          )}
         </div>
 
         {segs.length > 0 && (
@@ -360,6 +365,14 @@ export default function Results({ analysis: a, onBack, attachments }) {
           </aside>
         )}
       </div>
+
+      <Review key={a.sampleId ? a.sampleId + a.lang : "report"} analysis={a} />
+      <Missing a={a} />
+      {a.jurisdiction === 'KZ' && a.sourceText && <RuleChecks text={a.sourceText} />}
+      <Ledger a={a} />
+      <details className="cost-details"><summary>{labels('costs')} · ₸</summary><Costs /></details>
+      {a.sourceText?.length >= 40 || attachments?.length ? <Ask a={a} attachments={attachments} /> : <p className="muted small">{labels('', 'Чтобы задать вопрос, начни новую проверку и вставь текст договора.', 'To ask a follow-up question, start a new check and paste the contract text.', 'Сұрақ қою үшін жаңа тексеруді бастап, шарт мәтінін енгізіңіз.')}</p>}
+      <p className="disclaimer">{t('res.disclaimer')}</p>
     </div>
   );
 }
