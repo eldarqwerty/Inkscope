@@ -13,7 +13,7 @@
 
 Inkscope helps people in Kazakhstan review a lease, employment agreement or microloan before signing. A reader can trace a warning to the contract, check the arithmetic and compare revised wording. The beta is free. Reports provide information, and important decisions still need professional advice.
 
-[![Rental demo showing the first month plus deposit and a ten-day late fee](docs/rent-en.png)](https://inkscope-kz.vercel.app/en/scan?sample=rent&snow=0)
+[![Inkscope home page: spot risky terms before you sign, with a microloan clause highlighted](docs/home-en.png)](https://inkscope-kz.vercel.app/en)
 
 ## A one-minute walkthrough
 
