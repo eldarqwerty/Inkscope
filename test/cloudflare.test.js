@@ -53,6 +53,16 @@ test('one slip in the JSON does not cost the report', () => {
   assert.deepEqual(looseJson('{"isContract":true,"flags":[{"title":"a"},{"title" "bad"},{"title":"c"}]}', schema).flags, [{ title: 'a' }, { title: 'c' }]);
 });
 
+test('an answer that starts with a copy of the schema is read', async () => {
+  const qa = { type: 'object', required: ['answer', 'quote'], properties: { answer: { type: 'string' }, quote: { type: 'string' } } };
+  const copy = JSON.stringify(qa).slice(0, -1);
+  globalThis.fetch = stream(`\`\`\`json\n${copy},"answer":"The contract does not say.","quote":""}}\n\`\`\``);
+  assert.deepEqual(await cloudflareJson('', '', qa, 5000), { answer: 'The contract does not say.', quote: '' });
+  assert.deepEqual(looseJson(copy, qa), {});
+  const nested = { type: 'object', properties: { summary: { type: 'object', properties: { title: { type: 'string' } } }, flags: { type: 'array', items: { type: 'object' } } } };
+  assert.deepEqual(looseJson(`${JSON.stringify(nested).slice(0, -1)},"summary":{"title":"x"},"flags":[{"title":"a"}]}}`, nested), { summary: { title: 'x' }, flags: [{ title: 'a' }] });
+});
+
 test('errors: key, daily amount, busy, retired model', async () => {
   for (const [status, code] of [[401, 'ai_key_invalid'], [403, 'ai_key_invalid'], [429, 'ai_busy'], [500, 'ai_busy'], [404, 'ai_model'], [400, 'ai_failed']]) {
     globalThis.fetch = async () => new Response('{}', { status });

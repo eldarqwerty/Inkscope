@@ -26,31 +26,41 @@ const parse = text => { try { return JSON.parse(text); } catch { return undefine
 /**
  * Reads an answer that is cut off or has a slip in it, such as one bracket too many. Every top-level
  * field is read on its own, and in a list every item, so one bad item does not cost the whole report.
+ * The model sometimes repeats the schema before its answer, so a field counts only when its value has
+ * the type that the schema asks for.
  */
 export function looseJson(text, schema) {
   const out = {};
-  for (const [key, { type }] of Object.entries(schema.properties)) {
-    const at = text.match(new RegExp(`"${key}"\\s*:\\s*`));
-    if (!at) continue;
-    let i = at.index + at[0].length;
-    if (type !== 'array') {
-      const word = text.slice(i).match(/^(?:true|false|-?[\d.]+)/)?.[0];
-      const end = endOf(text, i);
-      const value = parse(word || (end > 0 ? text.slice(i, end) : ''));
-      if (value !== undefined) out[key] = value;
-    } else if (text[i] === '[') {
-      out[key] = [];
-      for (i++; ;) {
-        i += text.slice(i).match(/^[\s,]*/)[0].length;
-        const end = '{"'.includes(text[i] || ' ') ? endOf(text, i) : -1;
-        if (end < 0) break;
-        const item = parse(text.slice(i, end));
-        if (item !== undefined) out[key].push(item);
-        i = end;
-      }
+  for (const [key, field] of Object.entries(schema.properties)) {
+    const type = String(field.type || '').toLowerCase();
+    for (const at of text.matchAll(new RegExp(`"${key}"\\s*:\\s*`, 'g'))) {
+      const value = type === 'array' ? readList(text, at.index + at[0].length) : readValue(text, at.index + at[0].length);
+      const isSchema = value?.type === 'object' && value.properties;
+      if (value === undefined || isSchema || !hasShape({ [key]: value }, { required: [key], properties: { [key]: field } })) continue;
+      out[key] = value;
+      break;
     }
   }
   return out;
+}
+
+function readValue(text, i) {
+  const word = text.slice(i).match(/^(?:true|false|-?[\d.]+)/)?.[0];
+  const end = endOf(text, i);
+  return parse(word || (end > 0 ? text.slice(i, end) : ''));
+}
+
+function readList(text, i) {
+  if (text[i] !== '[') return undefined;
+  const list = [];
+  for (i++; ;) {
+    i += text.slice(i).match(/^[\s,]*/)[0].length;
+    const end = '{"'.includes(text[i] || ' ') ? endOf(text, i) : -1;
+    if (end < 0) return list;
+    const item = parse(text.slice(i, end));
+    if (item !== undefined) list.push(item);
+    i = end;
+  }
 }
 
 async function readStream(res, onText) {
