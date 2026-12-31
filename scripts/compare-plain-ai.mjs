@@ -2,6 +2,7 @@
 // contract with a plain request, as in a chat. The other sends the same text to /api/analyze: law
 // search, our prompt, checks and fixed rules. Nothing leaves the computer and no key is needed.
 // OLLAMA_MODEL=gemma4:e4b node scripts/compare-plain-ai.mjs answers.json
+// Another set of contracts: --set=clauses-compare-2. One arm: --arm=inkscope. Some contracts: --only=rent-3,job-3
 // Score saved answers again: node scripts/compare-plain-ai.mjs --score answers.json --misses
 import { once } from 'node:events';
 import http from 'node:http';
@@ -9,7 +10,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 process.env.OLLAMA_ONLY = '1';
 process.env.VERCEL = '1'; // do not listen on the default port
-const { contracts } = JSON.parse(readFileSync(new URL('../evaluation/clauses-compare.json', import.meta.url)));
+const option = name => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1];
+const { contracts } = JSON.parse(readFileSync(new URL(`../evaluation/${option('set') || 'clauses-compare'}.json`, import.meta.url)));
 const textOf = c => `${c.head}\n${c.clauses.map(([t], i) => `${i + 1}. ${t}`).join('\n')}`;
 const scoring = process.argv[2] === '--score';
 const file = process.argv[scoring ? 3 : 2];
@@ -42,6 +44,8 @@ async function collect() {
   };
   const out = existsSync(file) ? JSON.parse(readFileSync(file)) : [];
   for (const c of contracts) for (const arm in arms) {
+    if (option('arm') && option('arm') !== arm) continue;
+    if (option('only') && !option('only').split(',').includes(c.id)) continue;
     if (out.some(a => a.id === c.id && a.arm === arm && !a.failed)) continue;
     const start = Date.now();
     const answer = await arms[arm](textOf(c)).catch(err => ({ failed: err.code || err.message, flags: [] }));
@@ -74,6 +78,7 @@ function articles(flag) {
 const answers = scoring ? JSON.parse(readFileSync(file)) : await collect();
 const show = process.argv.includes('--misses');
 for (const arm of ['plain', 'inkscope']) {
+  if (!answers.some(x => x.arm === arm)) continue;
   const t = { failed: 0, risks: 0, found: 0, model: 0, loose: 0, fair: 0, wrong: 0, law: 0, right: 0, other: 0, none: 0 }, notes = [], time = [];
   for (const a of answers.filter(x => x.arm === arm)) {
     if (a.failed) t.failed++;

@@ -13,7 +13,7 @@ import express from 'express';
 import multer from 'multer';
 import { LAW_REFS } from '../shared/kzLaw.js';
 import { contractType, searchReport } from '../shared/lawSearch.js';
-import { addMissedRisks, findRisks } from '../shared/riskRules.js';
+import { addMarked, addMissedRisks, findRisks } from '../shared/riskRules.js';
 import { reviewFlags } from './law/fit.js';
 import { lawDetails, lawsForPrompt, retrieveLaws, searchLaws } from './law/search.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
@@ -231,8 +231,25 @@ const ANALYSIS_SCHEMA = {
 // A computer without internet has one small model, which would only get slower from this.
 const pick = keys => ({ ...ANALYSIS_SCHEMA, required: keys, properties: Object.fromEntries(keys.map(key => [key, ANALYSIS_SCHEMA.properties[key]])) });
 const HALVES = [pick(['isContract', 'flags']), pick(['summary', 'missing', 'financialTerms'])];
+const WALK_LIMIT = 15000; // characters. The list of a longer contract would not leave room for the report
+const WALK = `
+Before the tasks fill in "clauses": one entry for EVERY clause of the contract, in order, none left out. start = the first 4-6 words of the clause, copied verbatim. harm = what the user loses because of it, in 3-8 words, or "" if the clause is fair or ordinary.
+Ask about each clause: who pays, who decides alone, what is lost, what is unpaid.
+Then write one flag for every clause that has harm, and none for the others.`;
+const WALK_SCHEMA = {
+  ...ANALYSIS_SCHEMA, required: ['isContract', 'clauses', ...ANALYSIS_SCHEMA.required.slice(1)],
+  properties: {
+    isContract: ANALYSIS_SCHEMA.properties.isContract,
+    clauses: { type: Type.ARRAY, items: { type: Type.OBJECT, required: ['start', 'harm'], properties: { start: { type: Type.STRING }, harm: { type: Type.STRING } } } },
+    ...ANALYSIS_SCHEMA.properties,
+  },
+};
 async function analyse(lang, jurisdiction, laws, parts) {
-  if (ollamaEnabled()) return callModel(systemPrompt(lang, jurisdiction, laws), parts, ANALYSIS_SCHEMA);
+  if (ollamaEnabled()) {
+    // A small model that writes the whole report at once skips clauses, so it lists them first.
+    const walk = parts.reduce((sum, part) => sum + part.text.length, 0) <= WALK_LIMIT;
+    return callModel(`${systemPrompt(lang, jurisdiction, laws)}${walk ? WALK : ''}`, parts, walk ? WALK_SCHEMA : ANALYSIS_SCHEMA);
+  }
   // The articles found for single clauses matter only for the clauses.
   const prompts = new Map([[HALVES[0], systemPrompt(lang, jurisdiction, laws)], [HALVES[1], systemPrompt(lang, jurisdiction, { ids: laws.ids.filter(id => LAW_REFS[id]), hits: [] })]]);
   const half = schema => callModel(`${prompts.get(schema)}\nIn this reply return only these fields: ${schema.required.join(', ')}. Another request returns the others.`, parts, schema);
@@ -379,6 +396,7 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.none(), async (req, res
     // The request that writes the summary failed: the fixed code knows the kind of contract.
     if (!raw.summary) analysis.summary = reportWithoutAi(text, lang)?.summary || analysis.summary;
     analysis.flags = groundFlags(text, analysis.flags);
+    analysis.flags = addMarked(text, analysis.flags, raw.clauses, lang);
     if (jurisdiction === 'KZ') analysis.flags = addMissedRisks(text, reviewFlags(text, analysis.flags), lang);
     analysis.flags = withLaw(analysis.flags, lang);
     analysis.missing = withLaw(analysis.missing, lang);

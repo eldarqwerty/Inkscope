@@ -6,7 +6,7 @@
 // of the result is careful: a rule sees the text, not the whole situation.
 import { matchQuotes } from './evidence.js';
 import { clauses, contractType } from './lawSearch.js';
-import { RISK_COPY, SAY } from './riskCopy.js';
+import { NOTED, RISK_COPY, SAY } from './riskCopy.js';
 
 const NUMBER = { один: 1, одного: 1, два: 2, двух: 2, три: 3, трёх: 3, трех: 3, четыре: 4, четырёх: 4, четырех: 4, пять: 5, пяти: 5, шесть: 6, шести: 6, семь: 7, восемь: 8, девять: 9, десять: 10, двенадцать: 12, полгода: 6, 'пол года': 6, год: 12, две: 2 };
 const num = value => NUMBER[value?.toLowerCase()] ?? Number(String(value).replace(',', '.'));
@@ -258,6 +258,26 @@ export function addMissedRisks(text, given, lang = 'ru', type = undefined) {
   });
   const order = { high: 0, medium: 1, low: 2 };
   return [...flags, ...added].sort((a, b) => order[a.risk] - order[b.risk]);
+}
+
+// The local model first lists every clause and says what is lost because of it. A clause that it
+// marked there but left out of the findings is added, so that nothing it saw gets lost.
+export function addMarked(text, given, marks, lang = 'ru') {
+  const list = clauses(text), spans = matchQuotes(text, given).filter(Boolean), added = [];
+  for (const { start, harm } of Array.isArray(marks) ? marks : []) {
+    const title = typeof harm === 'string' ? harm.trim().replace(/\.$/, '') : '';
+    const words = String(start || '').replace(/^\s*\d+(?:\.\d+)*[.)]\s*/, '').replace(/[\s.…]+$/, '');
+    if (!title || words.length < 8) continue;
+    const found = list.filter(clause => clause.startsWith(words));
+    const [place] = found.length === 1 ? matchQuotes(text, [{ quote: found[0] }]) : [];
+    if (!place || spans.some(span => span.start < place.end && place.start < span.end)) continue;
+    spans.push(place);
+    added.push({
+      risk: 'medium', title, explanation: NOTED[lang] || NOTED.en, quote: text.slice(place.start, place.end), lawRefId: '',
+      lawStatus: 'none', whatToSay: SAY[lang] || SAY.en, replacement: '',
+    });
+  }
+  return [...given, ...added];
 }
 export const RULE_LAWS = [...new Set([...RULES.map(rule => rule.law), ...Object.values(PRIVATE_LOAN).map(rule => rule.law)].filter(Boolean))];
 export const RISK_IDS = [...new Set(RULES.map(rule => rule.id))];

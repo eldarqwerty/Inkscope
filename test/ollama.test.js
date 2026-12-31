@@ -40,7 +40,9 @@ test('without internet the local model answers, and in local mode nothing goes o
     const res = await request(`${base}/api/analyze`, { method: 'POST', body });
     return { status: res.status, ...await res.json() };
   };
-  const answer = { isContract: true, summary: { contractType: 'rent', title: 'Найм', overview: 'Договор найма.' }, flags: [], missing: [], financialTerms: [] };
+  // The model marks clause 1 while it lists the clauses, but writes no finding about it.
+  const clauses = [{ start: '1. Наниматель платит 200', harm: 'Высокая плата' }, { start: 'Депозит 100 000 тенге', harm: '' }];
+  const answer = { isContract: true, clauses, summary: { contractType: 'rent', title: 'Найм', overview: 'Договор найма.' }, flags: [], missing: [], financialTerms: [] };
   handler = () => [200, { message: { content: JSON.stringify(answer) }, done_reason: 'stop' }];
 
   const report = await analyze();
@@ -49,6 +51,8 @@ test('without internet the local model answers, and in local mode nothing goes o
   assert.equal(report.model, 'test-model');
   assert.ok(online.mock.callCount() > 0);
   assert.equal(seen[0].format.type, 'object');
+  assert.equal(seen[0].format.required[1], 'clauses');
+  assert.ok(report.flags.some(flag => flag.title === 'Высокая плата' && flag.quote.startsWith('Наниматель платит 200 000')));
   // The rules still add what the local model missed.
   assert.ok(report.flags.some(flag => flag.lawRefId === 'CCS-561' && flag.source === 'rule'));
 
