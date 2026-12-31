@@ -274,7 +274,7 @@ export function addMarked(text, given, marks, lang = 'ru') {
     spans.push(place);
     added.push({
       risk: 'medium', title, explanation: NOTED[lang] || NOTED.en, quote: text.slice(place.start, place.end), lawRefId: '',
-      lawStatus: 'none', whatToSay: SAY[lang] || SAY.en, replacement: '',
+      lawStatus: 'none', whatToSay: SAY[lang] || SAY.en, replacement: '', source: 'marked',
     });
   }
   return [...given, ...added];
