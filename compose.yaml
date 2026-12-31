@@ -1,0 +1,12 @@
+# Inkscope without the internet: docker compose up
+# The model runs in the Ollama app on the same computer, because Docker on a Mac cannot use its graphics chip.
+services:
+  inkscope:
+    build: .
+    image: inkscope-offline
+    ports: ["127.0.0.1:3000:3000"] # only this computer can open the page
+    environment:
+      OLLAMA_URL: http://host.docker.internal:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b}
+      OLLAMA_TIMEOUT_MS: "1800000"
+    extra_hosts: ["host.docker.internal:host-gateway"]
