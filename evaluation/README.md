@@ -97,6 +97,23 @@ One clean page image was read badly offline. "Not returned in full or in part" b
 
 Run `node scripts/build-law-base.mjs` to download the acts again and rebuild `server/law/laws.json`. The file stores the date of each edition. The texts come from adilet.zan.kz.
 
+## The same model with and without Inkscope
+
+`OLLAMA_MODEL=gemma4:e4b node scripts/compare-plain-ai.mjs answers.json` sends six fictional contracts (`clauses-compare.json`) to a local Gemma 4 E4B twice: with a plain request in Russian, as in a chat, and through `/api/analyze`. The plain request asks for every bad clause, an exact quote and the article of the law. One run on 31 December 2026, temperature 0, 4 cores without a graphics card:
+
+| | Plain request | With Inkscope |
+| --- | --- | --- |
+| Risky clauses found | 39 of 41 | 37 of 41 (34 by the model, 3 by the fixed rules) |
+| Fair clauses marked by mistake | 2 of 31 | 0 of 31 |
+| Expected article cited, clauses that have one | 1 of 31 | 21 of 31 |
+| Median time per contract | 2.5 minutes | 6 minutes |
+
+The contracts were written after the rules, the search and the prompt were finished, and nothing was changed after the run. The key accepts several articles for some clauses, and one right number is enough. The other articles were then compared with the law texts by hand. For the plain request, 19 clauses got an article of the Labor or Civil Code that does not hold the rule in question, for example Article 451 of the Civil Code (sales from vending machines) for a lease. Seven got an act without an article number, and two got the Constitution. Two of Inkscope's four other articles are arguable (`CP-8-1`, `LC-103`), but they are not counted as right.
+
+Inkscope missed two clauses that move repairs to the tenant, a rent that the landlord can change at any time, and unpaid trial shifts. The plain request found all four.
+
+This is one run of the small offline model. It says nothing about ChatGPT or about the larger model on the website. The clauses and the key were written by the AI assistant that wrote most of the code, and no lawyer has reviewed them. The raw answers are in `answers-compare.json`; `--score evaluation/answers-compare.json --misses` counts them again.
+
 ## Synthetic contracts
 
 Run `node scripts/make-contracts.mjs` for 10,000 fictional Russian-language contracts, 1,000 in each of ten categories: housing and commercial leases, sales of homes, cars and goods, employment, microloans, private loans, services and works. The output goes to `evaluation/contracts/`, which stays out of Git. The same seed always gives the same files.

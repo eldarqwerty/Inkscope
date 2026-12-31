@@ -56,11 +56,30 @@ Use fictional documents for demonstrations. Avoid personal, confidential or rest
 - The server refuses files and does not store the text. [Optional history](src/lib/history.js) saves up to 20 reports, including available source text, in the browser. Other users of that browser profile could read them.
 - Read the [privacy notice](https://inkscope-kz.vercel.app/en/privacy) and the [Cloudflare terms](https://www.cloudflare.com/terms/), including age and data-use restrictions, before planning a deployment.
 
-## Evidence and open questions
+## Test results
 
-The [automated tests](test/) check software behavior, including all nine localized examples and mocked API responses. Independent legal accuracy and user outcomes remain unmeasured.
+**The same AI with and without Inkscope.** Gemma 4 E4B got six new fictional contracts twice: once with a plain request, as in a chat, and once through Inkscope. The contracts have 41 risky clauses and 31 fair ones. The answer key was committed before the results were read.
 
-The [study protocol](evaluation/README.md) proposes an independent review of 30 contracts and a separate exercise with 20 students. It includes scoring scripts and a plan to check legal sources. The [pricing hypotheses](PRICING.md) cover occasional users, rental professionals and university workshops. No payment is required in the beta.
+| 31 December 2026, one run | Plain request | With Inkscope |
+| --- | --- | --- |
+| Right article of the law | 1 of 31 | **21 of 31** |
+| Risky clauses found | **39 of 41** | 37 of 41 |
+| Fair clauses marked by mistake | 2 of 31 | **0 of 31** |
+
+The model notices risks by itself. It almost always names the wrong article or none. For a clause with 14 days of vacation it cited Article 104 of the Labor Code, which is about the minimum wage. With Inkscope it cited Article 88, which sets at least 24 days.
+
+**Other checks**
+
+| Check | Result |
+| --- | --- |
+| Online model, Gemma 4 26B: risks found in 92 risky clauses | 88 by the model, 91 with our fixed rules |
+| Online model: fair clauses marked by mistake | 1 of 72 |
+| Law search, 30 questions not used for tuning | right article in the first five for 18 |
+| Words read from 75 generated page images | 98.5% on clean pages, 97.2% on phone photos, 86.2% on poor photos |
+
+**What these numbers do not prove.** All contracts are fictional. The clauses and labels were written with AI help and no lawyer has reviewed them. The rules were improved on the same 92 clauses, so 91 is optimistic. The comparison used the small offline model, not the one on the website, and we did not test ChatGPT. Kazakh has no score yet, and we have not measured whether people notice more risks with Inkscope.
+
+[All results, methods and scripts](evaluation/README.md), including weaker ones. The [automated tests](test/) check software behavior without a live model. [Pricing hypotheses](PRICING.md) are separate, and the beta is free.
 
 ## Run locally
 
