@@ -29,12 +29,12 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory dist-static
 
 ## Офлайн-режим с локальной моделью
 
-Inkscope может проверять договор на этом компьютере без интернета и ключа. Модель запускает [Ollama](https://ollama.com/download). Поиск по законам и постоянные правила те же, что на сайте. Модель по умолчанию `gemma4:e4b` занимает около 6 ГБ на диске, компьютеру нужно 16 ГБ памяти.
+Inkscope может проверять договор на этом компьютере без интернета и ключа. Модель запускает [Ollama](https://ollama.com/download). Поиск по законам и постоянные правила те же, что на сайте. Модель по умолчанию `gemma4:e4b-it-q4_K_M` занимает около 6 ГБ на диске, компьютеру нужно 16 ГБ памяти.
 
 Подготовка один раз, пока есть интернет:
 
 ```sh
-ollama pull gemma4:e4b
+ollama pull gemma4:e4b-it-q4_K_M
 npm ci
 npm run build
 ```
@@ -56,7 +56,7 @@ Node.js ставить не нужно. Сайт и сервер работаю�
 Один раз, пока есть интернет:
 
 1. Установите [Docker Desktop](https://www.docker.com/products/docker-desktop/) и [Ollama](https://ollama.com/download) и откройте оба приложения.
-2. Скачайте модель: `ollama pull gemma4:e4b`.
+2. Скачайте модель: `ollama pull gemma4:e4b-it-q4_K_M`.
 3. В папке проекта выполните `docker compose up --build -d`.
 
 Потом интернет можно выключить. Откройте [проверку договора](http://localhost:3000/ru/scan). Запуск в следующий раз: `docker compose up -d`. Остановка: `docker compose down`.

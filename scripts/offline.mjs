@@ -4,7 +4,8 @@
 import 'dotenv/config';
 import { existsSync } from 'node:fs';
 
-const model = process.env.OLLAMA_MODEL || 'gemma4:e4b';
+// The plain e4b tag gives a Mac another build (MLX), which repeated itself until the reply was cut.
+const model = process.env.OLLAMA_MODEL || 'gemma4:e4b-it-q4_K_M';
 const url = process.env.OLLAMA_URL || 'http://127.0.0.1:11434';
 const stop = text => { console.error(`\n${text}\n`); process.exit(1); };
 

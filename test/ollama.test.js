@@ -61,6 +61,14 @@ test('without internet the local model answers, and in local mode nothing goes o
   assert.equal(online.mock.callCount(), before);
   assert.equal((await (await request(`${base}/api/health`)).json()).local, true);
 
+  // A reply cut at the limit: one more request, shorter and with a little randomness.
+  seen.length = 0;
+  handler = body => (body.format.required.includes('clauses')
+    ? [200, { message: { content: '{"isContract": true, "clauses": [' }, done_reason: 'length' }]
+    : [200, { message: { content: JSON.stringify(answer) }, done_reason: 'stop' }]);
+  assert.equal((await analyze()).local, true);
+  assert.deepEqual(seen.map(body => body.options.temperature), [0, 0.4]);
+
   handler = () => [404, { error: 'model not found' }];
   assert.equal((await analyze()).engine, 'search');
   assert.equal(online.mock.callCount(), before);

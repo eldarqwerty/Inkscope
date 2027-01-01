@@ -34,14 +34,16 @@ function post(body) {
   });
 }
 
-export async function ollamaJson(systemInstruction, parts, schema) {
+// again: the same request after a reply that went in circles. A little randomness gets the model out,
+// and the helper model that guesses words ahead is off, in case it caused the trouble.
+export async function ollamaJson(systemInstruction, parts, schema, again = false) {
   const text = parts.map(part => part.text).join('\n\n');
   const system = `${systemInstruction}\n\nReply with one JSON object that follows the schema.`;
   let res;
   try {
     res = await post({
       model: ollamaModel(), stream: false, think: false, format: schema, keep_alive: '30m',
-      options: { temperature: 0, num_predict: REPLY, num_ctx: contextSize(system.length + text.length + JSON.stringify(schema).length) },
+      options: { ...(again ? { temperature: 0.4, repeat_penalty: 1.1, draft_num_predict: 0 } : { temperature: 0 }), num_predict: REPLY, num_ctx: contextSize(system.length + text.length + JSON.stringify(schema).length) },
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },
@@ -57,6 +59,8 @@ export async function ollamaJson(systemInstruction, parts, schema) {
     if (res.status === 404) throw fail(503, 'ollama_model');
     throw fail(502, 'ai_failed', String(body?.error || ''));
   }
+  // Shown only in the terminal of this computer. The end of the reply tells whether the model repeated itself.
+  if (body?.done_reason === 'length') console.warn(`[inkscope] the local reply was cut: ${body.prompt_eval_count} tokens in, ${body.eval_count} out, ends with ${JSON.stringify(String(body.message?.content || '').slice(-120))}`);
   if (body?.done_reason === 'length') throw fail(502, 'too_long');
   const value = readJson(body?.message?.content);
   if (!hasShape(value, schema)) throw fail(502, 'bad_response');

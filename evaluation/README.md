@@ -131,6 +131,8 @@ The tested version also added clauses that the model listed as harmful but did n
 
 Gemma 4 12B finished four of the six contracts. On those four it found 25 of 28 risks, marked 0 of 20 fair clauses and cited 14 of 20 expected articles, in 14 to 16 minutes each. E4B on the same four: 26 of 28, 1 of 20 and 11 of 20. On the two loans 12B failed: once the computer ran out of memory (16 GB), and once the model wrote for 50 minutes without finishing. Replies are now limited to 5,000 tokens. E4B stays the default.
 
+All local runs above used model files from Docker Hub, not from the Ollama library. The library file `gemma4:e4b-it-q4_K_M` was checked later on one contract (`rent-3`): 6 of 7 risks, no fair clause marked. On a Mac the plain tag `gemma4:e4b` downloads another build (MLX), which repeated itself until the reply was cut, so Inkscope now names the exact build.
+
 The answers of both E4B arms are in `answers-compare-2.json`; add `--set=clauses-compare-2` to count them.
 
 ## Synthetic contracts

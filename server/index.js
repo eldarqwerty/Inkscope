@@ -91,7 +91,7 @@ const usedModel = new WeakMap(); // which model produced a reply, reported for e
 // alone for a minute, so without internet every step does not wait for it again.
 let onlineAgainAt = 0;
 const localReplies = new WeakSet();
-async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_MS) {
+async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_MS, again = false) {
   if (!ollamaEnabled()) return callOnline(systemInstruction, parts, schema, budget);
   if (!ollamaOnly() && (cloudflareEnabled() || alemEnabled()) && Date.now() >= onlineAgainAt) {
     try {
@@ -101,7 +101,7 @@ async function callModel(systemInstruction, parts, schema, budget = TIME_BUDGET_
       console.warn('[inkscope] online model failed, using the local one:', err?.code || '');
     }
   }
-  const out = await ollamaJson(systemInstruction, parts, schema);
+  const out = await ollamaJson(systemInstruction, parts, schema, again);
   usedModel.set(out, ollamaModel());
   localReplies.add(out);
   return out;
@@ -247,7 +247,13 @@ async function analyse(lang, laws, parts) {
   if (ollamaEnabled()) {
     // A small model that writes the whole report at once skips clauses, so it lists them first.
     const walk = parts.reduce((sum, part) => sum + part.text.length, 0) <= WALK_LIMIT;
-    return callModel(`${systemPrompt(lang, laws)}${walk ? WALK : ''}`, parts, walk ? WALK_SCHEMA : ANALYSIS_SCHEMA);
+    const prompt = systemPrompt(lang, laws);
+    return callModel(`${prompt}${walk ? WALK : ''}`, parts, walk ? WALK_SCHEMA : ANALYSIS_SCHEMA).catch(err => {
+      // The model went in circles. Ask once more, without the list, which makes the reply shorter.
+      if (!['too_long', 'bad_response'].includes(err?.code)) throw err;
+      console.warn('[inkscope] asking the local model again:', err.code);
+      return callModel(prompt, parts, ANALYSIS_SCHEMA, TIME_BUDGET_MS, true);
+    });
   }
   // The articles found for single clauses matter only for the clauses.
   const prompts = new Map([[HALVES[0], systemPrompt(lang, laws)], [HALVES[1], systemPrompt(lang, { ids: laws.ids.filter(id => LAW_REFS[id]), hits: [] })]]);

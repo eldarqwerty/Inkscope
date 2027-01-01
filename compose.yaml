@@ -7,6 +7,6 @@ services:
     ports: ["127.0.0.1:3000:3000"] # only this computer can open the page
     environment:
       OLLAMA_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma4:e4b-it-q4_K_M}
       OLLAMA_TIMEOUT_MS: "1800000"
     extra_hosts: ["host.docker.internal:host-gateway"]
