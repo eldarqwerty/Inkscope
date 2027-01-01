@@ -37,7 +37,7 @@ async function collect() {
   const arms = {
     plain: async text => ({ model: ollamaModel(), flags: (await ollamaJson('You are a helpful assistant.', [{ text: `${REQUEST}\n\n${text}` }], SCHEMA)).risks }),
     inkscope: async text => {
-      const r = await post(`http://127.0.0.1:${server.address().port}/api/analyze`, { text, lang: 'ru', jurisdiction: 'KZ' });
+      const r = await post(`http://127.0.0.1:${server.address().port}/api/analyze`, { text, lang: 'ru' });
       if (r.error || r.engine) throw new Error(r.error || r.aiError || r.engine);
       return { model: r.model, flags: r.flags };
     },

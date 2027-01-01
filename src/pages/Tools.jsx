@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { preparePdf, unwrap } from '../lib/prepare.js';
+import { MAX_PAGES, preparePdf, unwrap } from '../lib/prepare.js';
 import { closeReader, readPhoto } from '../lib/readPhoto.js';
 import { useStack } from '../lib/useStack.js';
 import { reducedMotion } from '../lib/motion.js';
@@ -11,6 +11,7 @@ import { englishDrafts, templates } from '../lib/templates.js';
 import { DocumentEditor } from '../components/DocumentEditor.jsx';
 import LawChip from '../components/LawChip.jsx';
 import { leaseBlocks } from '../../shared/lease.js';
+import { TEXT_LIMIT } from '../../shared/evidence.js';
 import { checkTerms, costTotal, changedAmounts } from '../../shared/rules.js';
 
 const ARTICLES = { work:'28, 33, 68, 88, 113', services:'683, 685, 686', freelance:'616, 620, 623', sale:'406, 407', receipt:'715, 716, 722' };
@@ -207,8 +208,6 @@ const SAMPLE = {
   kk: ['Жалақы 150 000 теңге. Жұмыс аптасы 40 сағат. Демалыс 24 күнтізбелік күн.', 'Жалақы 155 000 теңге. Жұмыс аптасы 45 сағат. Демалыс 24 күнтізбелік күн.'],
 };
 
-const MAX_PAGES = 8;
-
 /** The text of a PDF, photos or a TXT file. Everything is read here and goes nowhere. */
 async function readFiles(files, lang, onPage) {
   const as = text => text;
@@ -263,7 +262,7 @@ export function Compare() {
   const names = [l('','Было','Before','Бұрын'),l('','Стало','After','Кейін')];
   const change = (i,value) => {set(v.map((t,k)=>k===i?value:t));show(null);};
   const compare = texts => {
-    show(texts.some(x=>x.length>60000) ? false : diffText(...texts,{maxEditLength:4000,timeout:1500}) || false);
+    show(texts.some(x=>x.length>TEXT_LIMIT) ? false : diffText(...texts,{maxEditLength:4000,timeout:1500}) || false);
     requestAnimationFrame(() => result.current?.scrollIntoView({ block:'nearest', behavior: reducedMotion() ? 'instant' : 'smooth' }));
   };
   const empty = v.every(x => !x);
@@ -285,7 +284,7 @@ export function Compare() {
           placeholder={i ? l('', 'Вставь новую версию или перетащи сюда файл', 'Paste the new version or drop a file here', 'Жаңа нұсқаны қойыңыз немесе файлды осында сүйреңіз') : l('', 'Вставь старую версию или перетащи сюда файл', 'Paste the old version or drop a file here', 'Ескі нұсқаны қойыңыз немесе файлды осында сүйреңіз')} />
         <p className={`versus-note${notes[i].failed || notes[i].lost || notes[i].empty ? ' is-bad' : ''}`} role="status">{reading?.i === i
           ? reading.page ? `${l('', 'Читаем фото на этом устройстве, страница', 'Reading the photo on this device, page', 'Фотоны осы құрылғыда оқып жатырмыз, бет')} ${reading.page}…` : l('', 'Открываем файл…', 'Opening the file…', 'Файл ашылуда…')
-          : notes[i].failed ? l('', 'Файл не открылся. Подойдут PDF, фото или TXT: до 20 МБ и 8 страниц.', 'The file did not open. Use a PDF, photos or TXT: up to 20 MB and 8 pages.', 'Файл ашылмады. PDF, фото немесе TXT: 20 МБ пен 8 бетке дейін.')
+          : notes[i].failed ? l('', 'Файл не открылся. Подойдут PDF, фото или TXT: до 20 МБ и 30 страниц.', 'The file did not open. Use a PDF, photos or TXT: up to 20 MB and 30 pages.', 'Файл ашылмады. PDF, фото немесе TXT: 20 МБ пен 30 бетке дейін.')
           : notes[i].lost ? `${l('', 'Не прочитались страницы', 'Pages that could not be read', 'Оқылмаған беттер')}: ${notes[i].lost}. ${l('', 'Сними их ещё раз: ровно и при ярком свете.', 'Take them again: straight and in bright light.', 'Оларды қайта түсіріңіз: түзу және жарық жерде.')}`
           : notes[i].empty ? l('', 'В файле нет текста.', 'There is no text in the file.', 'Файлда мәтін жоқ.')
           : notes[i].photo ? l('', 'Прочитано с фото. Буквы могли распознаться неверно, сверь с оригиналом.', 'Read from a photo. Some letters may be wrong, check the original.', 'Фотодан оқылды. Кейбір әріп қате болуы мүмкін, түпнұсқамен салыстырыңыз.') : ''}</p>
@@ -300,7 +299,7 @@ export function Compare() {
       </div>
     </section>
     <div ref={result} className="versus-result">
-      {diff===false && <p role="alert" className="field-error">{l('', 'Слишком много различий или больше 60 000 символов. Сравни по разделам.','Too many edits or over 60,000 characters. Compare smaller sections.','Өзгерістер тым көп немесе 60 000 таңбадан асты. Бөліктермен салыстырыңыз.')}</p>}
+      {diff===false && <p role="alert" className="field-error">{l('', 'Слишком много различий или больше 90 000 символов. Сравни по разделам.','Too many edits or over 90,000 characters. Compare smaller sections.','Өзгерістер тым көп немесе 90 000 таңбадан асты. Бөліктермен салыстырыңыз.')}</p>}
       {diff && (v[0]===v[1] ? <p className="versus-same">{l('','Тексты совпадают','Texts match','Мәтіндер бірдей')}</p> : <>
         <div className="calc-head"><h2 className="h2-tool">{l('', 'Что поменяли', 'What changed', 'Не өзгерді')}</h2>
           <p className="legend"><del>{l('', 'убрали', 'removed', 'алынды')}</del> <ins>{l('', 'добавили', 'added', 'қосылды')}</ins></p></div>

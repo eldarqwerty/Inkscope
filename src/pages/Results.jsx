@@ -179,7 +179,7 @@ function Ask({ a }) {
     setMsgs(m => [...m, { role: 'user', text }]);
     setBusy(true);
     try {
-      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText, jurisdiction: a.jurisdiction });
+      const res = await askContract({ question: text, lang: a.lang || 'en', contractText: a.sourceText });
       setMsgs(m => [...m, { role: 'bot', text: res.answer, quote: res.quote, lawId: res.lawRefId, law: res.law }]);
     } catch (e) {
       const offline = ['network', 'ai_not_configured', 'ai_key_invalid', 'static'].includes(e.code);
@@ -370,7 +370,7 @@ export default function Results({ analysis: a, onBack, still, onFull }) {
 
       {!a.pending && <>
       <Missing a={a} />
-      {a.jurisdiction === 'KZ' && a.sourceText && <RuleChecks text={a.sourceText} />}
+      {a.sourceText && <RuleChecks text={a.sourceText} />}
       <Ledger a={a} />
       <div className="rep-tools">
         <details>

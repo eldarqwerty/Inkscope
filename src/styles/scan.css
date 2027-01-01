@@ -25,11 +25,12 @@
 .scan-panel textarea { width: 100%; min-height: 230px; resize: vertical; padding: 18px; border: 1.5px solid var(--rule-2); border-radius: 12px; background: var(--card); font-family: var(--serif); font-size: 1.05rem; line-height: 1.6; }
 .scan-panel textarea:focus { outline: none; border-color: var(--ink); }
 .scan-panel .masked > :not(summary) { margin-top: 10px; }
+.scan-panel .masked-pages { display: grid; gap: 10px; max-height: 70vh; overflow: auto; }
 .scan-panel .masked p { color: var(--ink-2); }
 .scan-reading { font-weight: 600; }
 .paste-count, .scan-hint { font-size: 1rem; color: var(--muted); }
 
-.files { list-style: none; margin: 0; padding: 0; border-bottom: 1px solid var(--rule-2); }
+.files { list-style: none; margin: 0; padding: 0; max-height: 420px; overflow: auto; border-bottom: 1px solid var(--rule-2); }
 .files li { display: grid; grid-template: 'name x' auto 'state x' auto / minmax(0, 1fr) auto; align-items: center; gap: 0 14px; padding: 12px 0; border-top: 1px solid var(--rule-2); }
 .files-name { grid-area: name; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .files-state { grid-area: state; font-size: 1rem; color: var(--red); }
@@ -42,12 +43,8 @@
 .scan-go { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; }
 .scan-go .btn:disabled { opacity: 1; border-color: transparent; background: #cfccc0; color: #5b5d63; }
 .scan-hint { margin-top: -8px; }
-.scan-settings { display: grid; gap: 14px; padding: 18px 0; border-block: 1px solid var(--rule-2); }
-.scan-settings[hidden] { display: none; }
-.scan-settings fieldset { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; border: 0; }
-.scan-settings legend { padding: 0 0 6px; font-weight: 600; }
-.scan-settings label { display: flex; align-items: center; gap: 10px; min-height: 32px; cursor: pointer; }
-.scan-settings input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
+.scan-save { display: flex; align-items: center; gap: 10px; flex: 1 1 280px; cursor: pointer; line-height: 1.4; }
+.scan-save input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--ink); }
 .scan-main .panel.card { padding: 18px 0 0; border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; background: none; box-shadow: none; }
 
 .scan-side { padding-top: 8px; }
@@ -55,6 +52,24 @@
 .scan-side ul { list-style: none; margin: 16px 0 0; padding: 0; }
 .scan-side li { padding: 14px 0; border-top: 1px solid var(--rule-2); }
 .scan-side li p { font-size: 1rem; color: var(--muted); }
+.scan-side-lead { margin-top: 4px; color: var(--ink-2); }
+/* sample contracts: a sheet with one real clause under the marker */
+.scan-side .samples { display: grid; gap: 14px; }
+.scan-side .samples li { padding: 0; border: 0; }
+.sample { display: grid; padding: 16px 20px 18px; border: 1px solid var(--rule); border-radius: 12px; background: var(--card); color: inherit; text-decoration: none; transition: border-color 0.2s, transform 0.25s var(--ease), box-shadow 0.25s var(--ease); }
+.sample strong { font-size: 1.12rem; line-height: 1.3; font-weight: 640; }
+.sample-where { font-size: 1rem; color: var(--muted); }
+.sample-quote { margin-top: 10px; font-family: var(--serif); line-height: 1.55; }
+.sample mark { color: inherit; background: linear-gradient(#ffdb90, #ffdb90) left 70% / 100% 78% no-repeat; animation: sample-mark 0.9s var(--ease) 0.25s backwards; }
+.samples li:nth-child(2) mark { animation-delay: 0.45s; }
+.samples li:nth-child(3) mark { animation-delay: 0.65s; }
+@keyframes sample-mark { from { background-size: 0 78%; } }
+.sample-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 0 12px; }
+.sample-head > span { font-size: 1rem; font-weight: 600; white-space: nowrap; }
+.sample-head i { display: inline-block; font-style: normal; transition: transform 0.25s var(--ease); }
+.sample:hover { border-color: var(--ink); transform: translateY(-2px); box-shadow: var(--shadow); }
+.sample:hover i { transform: translateX(5px); }
+@media (prefers-reduced-motion: reduce) { .sample mark { animation: none; } .sample, .sample i { transition: none; } }
 .side-row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; margin-top: 32px; }
 .hist { max-height: 340px; overflow: auto; }
 .hist li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 10px; }

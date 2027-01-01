@@ -319,7 +319,6 @@ export function sampleAnalysis(id, lang) {
   const sourceText = loc ? loc.text : s.text;
   return {
     sampleId: id,
-    jurisdiction: 'KZ',
     lang: L,
     sourceText,
     financialTerms: sampleTerms(id, sourceText, L),

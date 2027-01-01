@@ -1,4 +1,4 @@
-export const TEXT_LIMIT = 60_000;
+export const TEXT_LIMIT = 90_000;
 
 // Keep punctuation substitutions one UTF-16 unit wide so source offsets stay valid.
 function normalizeTypography(value) {

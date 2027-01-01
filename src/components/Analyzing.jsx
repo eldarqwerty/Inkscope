@@ -16,7 +16,7 @@ const PAGE = [
   { w: 94 }, { w: 80 },
 ];
 
-export default function Analyzing({ files = [], onCancel, jurisdiction }) {
+export default function Analyzing({ files = [], onCancel }) {
   const { t } = useI18n();
   const ref = useRef(null);
   const [sec, setSec] = useState(0);
@@ -44,7 +44,7 @@ export default function Analyzing({ files = [], onCancel, jurisdiction }) {
     return () => ctx.revert();
   }, []);
 
-  const tip = jurisdiction === 'KZ' && !reducedMotion() ? 1 + Math.floor(sec / 9) % 5 : 5;
+  const tip = !reducedMotion() ? 1 + Math.floor(sec / 9) % 5 : 5;
   return (
     <section className="az" ref={ref}>
       <div className="az-stage" aria-hidden="true">

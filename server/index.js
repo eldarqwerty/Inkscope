@@ -160,7 +160,6 @@ utilities: included or separate. pets: yes or no. Never invent terms or dates.`,
 
 // ---------- Analysis ----------
 const LANGS = { en: 'English', ru: 'Russian', kk: 'Kazakh (Cyrillic script)' };
-const LAW_IDS = Object.keys(LAW_REFS);
 
 const ANALYSIS_SCHEMA = {
   type: Type.OBJECT,
@@ -244,14 +243,14 @@ const WALK_SCHEMA = {
     ...ANALYSIS_SCHEMA.properties,
   },
 };
-async function analyse(lang, jurisdiction, laws, parts) {
+async function analyse(lang, laws, parts) {
   if (ollamaEnabled()) {
     // A small model that writes the whole report at once skips clauses, so it lists them first.
     const walk = parts.reduce((sum, part) => sum + part.text.length, 0) <= WALK_LIMIT;
-    return callModel(`${systemPrompt(lang, jurisdiction, laws)}${walk ? WALK : ''}`, parts, walk ? WALK_SCHEMA : ANALYSIS_SCHEMA);
+    return callModel(`${systemPrompt(lang, laws)}${walk ? WALK : ''}`, parts, walk ? WALK_SCHEMA : ANALYSIS_SCHEMA);
   }
   // The articles found for single clauses matter only for the clauses.
-  const prompts = new Map([[HALVES[0], systemPrompt(lang, jurisdiction, laws)], [HALVES[1], systemPrompt(lang, jurisdiction, { ids: laws.ids.filter(id => LAW_REFS[id]), hits: [] })]]);
+  const prompts = new Map([[HALVES[0], systemPrompt(lang, laws)], [HALVES[1], systemPrompt(lang, { ids: laws.ids.filter(id => LAW_REFS[id]), hits: [] })]]);
   const half = schema => callModel(`${prompts.get(schema)}\nIn this reply return only these fields: ${schema.required.join(', ')}. Another request returns the others.`, parts, schema);
   // The findings are the point of the report. Without the second half the fixed code fills in the basics.
   const [main, rest] = await Promise.all([half(HALVES[0]), half(HALVES[1]).catch(() => null)]);
@@ -267,21 +266,20 @@ function textBlock(tag, value) {
   return { text: `<${tag}>${escaped}</${tag}>` };
 }
 
-function systemPrompt(lang, jurisdiction, laws) {
-  const kz = jurisdiction === 'KZ';
+function systemPrompt(lang, laws) {
   return `You are inkscope, a contract checker for young people in Kazakhstan signing their first rental, job or microloan contracts.
 ${contractPolicy}
 Except for quote, literal, replacement and suggestedClause, write every human-readable field in ${LANGS[lang] || 'English'}. Short sentences, no legal jargon, explain like to a smart 17-year-old.
 Keep enum values exactly as specified. "quote" must be copied verbatim from the contract in its original language.
 
-${kz ? `Jurisdiction: Republic of Kazakhstan. You may cite ONLY the following law references by id. Never invent article numbers.
+Jurisdiction: Republic of Kazakhstan. You may cite ONLY the following law references by id. Never invent article numbers.
 The list has the main rules for this kind of contract and articles that a search found for its clauses. Some found articles do not fit: cite an article only if its text is about the clause.
 If no listed article fits, set lawRefId to "" and lawStatus to "none".
 lawStatus meanings: "violates" = the clause contradicts a mandatory rule in the cited article; "below_default" = legal (the article allows the contract to differ) but worse for the user than the law's default; "unclear" = wording is vague so compliance cannot be confirmed.
 Be conservative: use "violates" only when the article text clearly forbids it.
 
 ALLOWED LAW REFERENCES (id | article | rule):
-${lawsForPrompt(laws.ids, laws.hits)}` : `Jurisdiction: not Kazakhstan. Set every lawRefId to "" and lawStatus to "none". Do not cite specific laws.`}
+${lawsForPrompt(laws.ids, laws.hits)}
 
 Tasks:
 1. summary: contractType (rent|job|loan|other), a short title, a one-sentence overview, parties, money (all amounts and fees), key dates, term and renewal. deadlineISO = YYYY-MM-DD of the most important upcoming deadline (opt-out, payment, notice) or "". deadlineLabel = what that deadline is, or "".
@@ -294,10 +292,9 @@ Set isContract to true for any readable contract or agreement: also a sale, inst
 This is information, not legal advice.`;
 }
 
-function sanitizeAnalysis(raw, jurisdiction, lawIds = LAW_IDS) {
-  const kz = jurisdiction === 'KZ';
+function sanitizeAnalysis(raw, lawIds) {
   const str = v => (typeof v === 'string' ? v.trim() : '');
-  const ref = id => (kz && lawIds.includes(str(id)) ? str(id) : '');
+  const ref = id => (lawIds.includes(str(id)) ? str(id) : '');
   const risk = v => (['high', 'medium', 'low'].includes(v) ? v : 'medium');
   const s = raw.summary && typeof raw.summary === 'object' ? raw.summary : {};
   const order = { high: 0, medium: 1, low: 2 };
@@ -366,44 +363,43 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.none(), async (req, res
   const send = body => (started ? res.end(`${JSON.stringify(body)}\n`) : res.json(body));
   try {
     const lang = Object.hasOwn(LANGS, req.body?.lang) ? req.body.lang : 'en';
-    const jurisdiction = req.body?.jurisdiction === 'OTHER' ? 'OTHER' : 'KZ';
     const original = String(req.body?.text || '').replace(/\r\n?/g, '\n').trim();
     const text = redact(original);
     if (original.length > TEXT_LIMIT) throw httpError(413, 'text_too_long');
     if (text.length < 40) throw httpError(400, 'no_input');
     const parts = [textBlock('contract', text)];
-    const laws = jurisdiction === 'KZ' ? retrieveLaws(text) : { ids: LAW_IDS, hits: [] };
-    if (lines && jurisdiction === 'KZ' && looksLikeContract(text) && findRisks(text).length) {
+    const laws = retrieveLaws(text);
+    if (lines && looksLikeContract(text) && findRisks(text).length) {
       const first = reportWithoutAi(text, lang);
-      early({ ...first, summary: { ...first.summary, overview: '' }, jurisdiction, lang, engine: 'search', model: '' });
+      early({ ...first, summary: { ...first.summary, overview: '' }, lang, engine: 'search', model: '' });
     }
     let raw;
     try {
-      raw = await analyse(lang, jurisdiction, laws, parts);
+      raw = await analyse(lang, laws, parts);
     } catch (err) {
-      const report = jurisdiction === 'KZ' && err.code !== 'rate_limited' ? reportWithoutAi(text, lang) : null;
+      const report = err.code !== 'rate_limited' ? reportWithoutAi(text, lang) : null;
       if (!report) throw err;
       console.warn('[inkscope] report without AI:', err?.code || '');
-      return send({ ...report, jurisdiction, lang, engine: 'search', aiError: err?.code || '', model: '' });
+      return send({ ...report, lang, engine: 'search', aiError: err?.code || '', model: '' });
     }
     if (raw?.isContract !== true) {
       // The model sometimes rejects a real contract, for example a sale.
-      const report = jurisdiction === 'KZ' && looksLikeContract(text) ? reportWithoutAi(text, lang) : null;
+      const report = looksLikeContract(text) ? reportWithoutAi(text, lang) : null;
       if (!report) throw httpError(422, 'unreadable');
-      return send({ ...report, jurisdiction, lang, engine: 'search', aiError: 'unreadable', model: '' });
+      return send({ ...report, lang, engine: 'search', aiError: 'unreadable', model: '' });
     }
-    const analysis = sanitizeAnalysis(raw, jurisdiction, laws.ids);
+    const analysis = sanitizeAnalysis(raw, laws.ids);
     // The request that writes the summary failed: the fixed code knows the kind of contract.
     if (!raw.summary) analysis.summary = reportWithoutAi(text, lang)?.summary || analysis.summary;
     analysis.flags = groundFlags(text, analysis.flags);
-    if (jurisdiction === 'KZ') analysis.flags = addMissedRisks(text, reviewFlags(text, analysis.flags), lang);
+    analysis.flags = addMissedRisks(text, reviewFlags(text, analysis.flags), lang);
     analysis.flags = withLaw(analysis.flags, lang);
     analysis.missing = withLaw(analysis.missing, lang);
     analysis.financialTerms = contractTerms(analysis.summary.contractType, raw.financialTerms, text);
     if (!analysis.summary.overview && !analysis.flags.length) throw httpError(422, 'unreadable');
 
     await req.record?.();
-    send({ ...analysis, jurisdiction, lang, partial: raw.partial === true, model: usedModel.get(raw) || '', local: localReplies.has(raw) });
+    send({ ...analysis, lang, partial: raw.partial === true, model: usedModel.get(raw) || '', local: localReplies.has(raw) });
   } catch (err) {
     console.error('[inkscope] analyze failed:', err?.status || '', err?.code || '');
     const status = Number.isInteger(err?.status) && err.status >= 400 && err.status < 600 ? err.status : 500;
@@ -428,8 +424,7 @@ app.post('/api/ask', countUsage, aiRateLimit, upload.none(), async (req, res) =>
     if (contractText.length < 40) throw httpError(410, 'qa_expired');
     const parts = [textBlock('contract', contractText), textBlock('question', question)];
 
-    const kz = req.body?.jurisdiction !== 'OTHER';
-    const hits = kz ? searchLaws(question, { type: contractType(contractText), limit: 6 }).map(({ id, passage }) => ({ id, passages: [passage] })) : [];
+    const hits = searchLaws(question, { type: contractType(contractText), limit: 6 }).map(({ id, passage }) => ({ id, passages: [passage] }));
     const sys = `${contractPolicy}
 Answer only the contract question inside <question>, in ${LANGS[lang]}. Use only what the contract says, in 2-4 plain sentences. If the contract does not say, answer that clearly. Put the most relevant verbatim quote in "quote", or "" if none. Information, not legal advice.
 ${hits.length ? `A search in the laws of Kazakhstan found the articles below. If one of them directly answers the question, add one sentence on what it says, clearly separate from what the contract says, and put its id in lawRefId. Otherwise set lawRefId to "". Never name another article.

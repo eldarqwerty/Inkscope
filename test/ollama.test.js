@@ -7,7 +7,7 @@ import { contextSize } from '../server/ollama.js';
 test('context size for a local model', () => {
   assert.equal(contextSize(1000), 8192);
   assert.equal(contextSize(30000), 24576);
-  assert.throws(() => contextSize(100000), { code: 'text_too_long' });
+  assert.throws(() => contextSize(130000), { code: 'text_too_long' });
 });
 
 test('without internet the local model answers, and in local mode nothing goes online', async t => {

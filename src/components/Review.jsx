@@ -58,7 +58,7 @@ export default function Revision({ analysis }) {
     const ctrl = new AbortController();
     controller.current = ctrl;
     try {
-      const data = await analyzeContract({ text: masked, lang, jurisdiction: analysis.jurisdiction, signal: ctrl.signal });
+      const data = await analyzeContract({ text: masked, lang, signal: ctrl.signal });
       setReport(data);
     } catch (e) {
       if (!ctrl.signal.aborted) {
@@ -113,7 +113,7 @@ export default function Revision({ analysis }) {
         'Мәтін өзгерсе де, тәуекел сақталуы мүмкін. Жаңа шарттарды бөлек тексеріңіз.')}</p>
       <ul>{comparison.status.map((s,i) => <li key={i}>{edits[i].title} <strong data-state={s}>{l('', ...names[s])}</strong></li>)}</ul>
       {source && <Amounts versions={[source, draft]} names={[original, newVersion]} />}
-      {analysis.jurisdiction === 'KZ' && <RuleChecks text={draft} />}
+      <RuleChecks text={draft} />
       {source && <details open>
         <summary>{l('', 'Изменения в тексте', 'Text changes', 'Мәтіндегі өзгерістер')}</summary>
         {comparison.diff ? <div className="review-diff">{comparison.diff.map(({value,added,removed},i) =>

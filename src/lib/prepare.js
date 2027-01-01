@@ -4,6 +4,8 @@
 // - a scanned PDF becomes page images that are read like photos.
 import { redact } from '../../shared/privacy.js';
 
+/** Photos or scanned pages in one check. A PDF with selectable text has no page limit. */
+export const MAX_PAGES = 30;
 const MAX_SIDE = 2200;
 
 let pdfjs;

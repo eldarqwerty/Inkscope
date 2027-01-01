@@ -5,7 +5,7 @@ import { Link } from '../lib/router.jsx';
 const CONTENT = {
   en: [
     ['Lease builder', 'Filling the form from a description sends that description to the same AI (see below). Leave personal details out. Other fields and the editable draft are processed in your browser.'],
-    ['What we receive', 'We receive the text of the contract, language and jurisdiction. The comparison and calculator run locally.'],
+    ['What we receive', 'We receive the text of the contract and the language. The comparison and calculator run locally.'],
     ['What happens to your file', 'Photos and PDFs are read in your browser. The file itself is not sent to us or to the AI. The browser hides names, IINs, phones and addresses in the text and shows you the result before you send it. It can miss something, so look through the text. Our server processes the text for the current request and does not save it to disk or a database.'],
     ['Who else sees it', 'The text of the contract goes to Gemma 4, an open AI model that runs at Cloudflare, a company in the USA. Cloudflare states that it does not train AI on this text and does not keep it after the answer, apart from rare exceptions such as investigating abuse or a legal request. Our server (Vercel, USA) only passes the text on. So the text is processed outside Kazakhstan, but the photo and the hidden personal data stay with you. If you are under 18, ask a parent before you send a document.'],
     ['Follow-up questions', 'Each question sends the text with hidden personal data to the AI again.'],
@@ -15,7 +15,7 @@ const CONTENT = {
   ],
   ru: [
     ['Конструктор договора', 'В режиме заполнения по описанию текст запроса отправляется тому же ИИ (о нём ниже). Не включай личные данные в запрос. Остальные поля и редактируемый документ обрабатываются в браузере.'],
-    ['Что мы получаем', 'Мы получаем текст договора, выбор языка и юрисдикции. Сравнение и калькулятор работают в браузере.'],
+    ['Что мы получаем', 'Мы получаем текст договора, выбор языка. Сравнение и калькулятор работают в браузере.'],
     ['Что происходит с файлом', 'Фото и PDF читаются в твоём браузере. Сам файл не отправляется ни нам, ни ИИ. Браузер скрывает в тексте имена, ИИН, телефоны и адреса и показывает результат до отправки. Что-то он может пропустить, поэтому просмотри текст. Сервер обрабатывает текст в рамках текущего запроса и не записывает его на диск и в базу данных.'],
     ['Кто ещё его видит', 'Текст договора получает Gemma 4. Это открытая модель ИИ, которая работает на серверах Cloudflare, компании из США. Cloudflare заявляет, что не обучает ИИ на этом тексте и не хранит его после ответа, кроме редких случаев вроде расследования злоупотреблений или требования закона. Наш сервер (Vercel, США) только передаёт текст. То есть текст обрабатывается за пределами Казахстана, но фото и скрытые личные данные остаются у тебя. Если тебе нет 18, перед отправкой документа спроси разрешение у родителей.'],
     ['Уточняющие вопросы', 'С каждым вопросом текст со скрытыми личными данными снова отправляется ИИ.'],

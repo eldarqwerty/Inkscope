@@ -4,23 +4,24 @@ import { RuleChecks } from './Tools.jsx';
 import { TEXT_LIMIT } from '../../shared/evidence.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../i18n.jsx';
-import { useRouter } from '../lib/router.jsx';
+import { Link, useRouter } from '../lib/router.jsx';
 import { analyzeContract, warmUp, STATIC } from '../lib/api.js';
 import { loadHistory, saveToHistory, removeFromHistory, clearHistory } from '../lib/history.js';
 import { whole } from '../lib/text.js';
 import { scrollTop } from '../lib/motion.js';
-import { SAMPLES, SAMPLE_ORDER, sampleAnalysis } from '../samples.js';
+import { SAMPLES, sampleAnalysis } from '../samples.js';
 import Results from './Results.jsx';
 import Analyzing from '../components/Analyzing.jsx';
-import { preparePdf } from '../lib/prepare.js';
+import { MAX_PAGES, preparePdf } from '../lib/prepare.js';
 import { closeReader, readPhoto } from '../lib/readPhoto.js';
 
-const MAX_FILES = 8;
+// A sample contract and the finding whose clause its card quotes.
+const SAMPLES_SHOWN = [['rent', 1], ['job', 1], ['loan', 3]];
 const MAX_BYTES = 20 * 1024 * 1024;
 const OK_EXT = /\.(pdf|txt|jpe?g|png|webp|heic|heif)$/i;
 
 
-function Input({ onResult, onSample, history, setHistory }) {
+function Input({ onResult, history, setHistory }) {
   const { t, lang } = useI18n();
   const l = useLabels();
   const [tab, setTab] = useState('file');
@@ -30,11 +31,9 @@ function Input({ onResult, onSample, history, setHistory }) {
   const [preparing, setPreparing] = useState(false);
   const [reading, setReading] = useState('');
   const [text, setText] = useState('');
-  const [jurisdiction, setJurisdiction] = useState('KZ');
   const [error, setError] = useState('');
   const [errorDetail, setErrorDetail] = useState('');
   const [remember, setRemember] = useState(false);
-  const [settings, setSettings] = useState(false);
   const tooLong = (tab === 'text' ? text.trim() : fromFiles).length > TEXT_LIMIT;
   const [drag, setDrag] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,14 +55,14 @@ function Input({ onResult, onSample, history, setHistory }) {
     const next = [...items];
     setPreparing(true);
     try {
-      for (const f of incoming) {
+      for (const [at, f] of incoming.entries()) {
         if (!OK_EXT.test(f.name) && !/^(image\/|application\/pdf|text\/plain)/.test(f.type)) { setError(t('err.unsupported_file')); continue; }
         if (f.size > MAX_BYTES) { setError(t('err.file_too_large')); continue; }
-        if (next.length >= MAX_FILES) { setError(t('err.too_many_files')); break; }
+        if (next.length >= MAX_PAGES) { setError(t('err.too_many_files')); break; }
         const source = `${f.name}:${f.size}`;
         if (next.some(x => x.source === source)) continue;
-        const read = async (page, label) => {
-          setReading(label);
+        const read = async (page, label, progress) => {
+          setReading(progress);
           const { text, ok } = await readPhoto(page, lang);
           next.push({ source, label, photo: true, text: ok ? text : '' });
           setItems([...next]);
@@ -71,12 +70,12 @@ function Input({ onResult, onSample, history, setHistory }) {
         if (f.type === 'text/plain' || /\.txt$/i.test(f.name)) {
           next.push({ source, text: redact(await f.text()), label: f.name });
         } else if (f.type === 'application/pdf' || /\.pdf$/i.test(f.name)) {
-          const out = await preparePdf(f, MAX_FILES - next.length);
+          const out = await preparePdf(f, MAX_PAGES - next.length);
           if (out.text) next.push({ source, text: out.text, label: f.name });
           else if (out.pages > out.images.length) setError(t('err.too_many_files'));
-          else for (const [i, page] of out.images.entries()) await read(page, `${f.name} · ${i + 1}`);
+          else for (const [i, page] of out.images.entries()) await read(page, `${f.name} · ${i + 1}`, `${i + 1} / ${out.images.length}`);
         } else {
-          await read(f, f.name);
+          await read(f, f.name, `${at + 1} / ${incoming.length}`);
         }
       }
     } catch {
@@ -100,7 +99,7 @@ function Input({ onResult, onSample, history, setHistory }) {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     const cancel = () => { ctrl.abort(); setBusy(false); onResult({}); };
-    onResult({ loading: { files: tab === 'file' ? good : [], jurisdiction, cancel } });
+    onResult({ loading: { files: tab === 'file' ? good : [], cancel } });
     const withText = data => ({ ...data, sourceText: useText, fromPhoto });
     let first = null;
     const onEarly = data => {
@@ -108,7 +107,7 @@ function Input({ onResult, onSample, history, setHistory }) {
       onResult({ analysis: first, cancel });
     };
     try {
-      const ask = () => analyzeContract({ text: useText, lang, jurisdiction, signal: ctrl.signal, onEarly }).catch(e => {
+      const ask = () => analyzeContract({ text: useText, lang, signal: ctrl.signal, onEarly }).catch(e => {
         if (e.name === 'AbortError' || !first) throw e;
         // The first findings are already on the screen, so they stay as the report.
         return { ...first, pending: undefined };
@@ -162,7 +161,7 @@ function Input({ onResult, onSample, history, setHistory }) {
                 ))}
               </ul>
             )}
-            {items.length < MAX_FILES && (
+            {items.length < MAX_PAGES && (
               <div
                 className={`drop ${drag ? 'is-drag' : ''} ${items.length ? 'is-more' : ''}`}
                 onDragOver={e => { e.preventDefault(); setDrag(true); }}
@@ -194,8 +193,10 @@ function Input({ onResult, onSample, history, setHistory }) {
             {!preparing && good.length > 0 && <details className="masked" open={good.some(item => item.photo)}>
               <summary>{l('preview')}</summary>
               <p>{good.some(item => item.photo) ? l('checkPhoto') : l('checkText')}</p>
+              <div className="masked-pages">
               {items.map((item, i) => item.text && <textarea key={`${item.source}-${i}`} aria-label={`${l('preview')}: ${item.label}`} rows={10} value={item.text}
                 onChange={e => setItems(items.map((other, j) => (j === i ? { ...other, text: e.target.value || ' ' } : other)))} />)}
+              </div>
             </details>}
           </>) : (<>
             <textarea aria-label={t('scan.tab.text')} aria-invalid={tooLong} value={text} onChange={e => { setText(e.target.value); setError(''); }} placeholder={t('scan.paste.ph')} rows={8} />
@@ -219,35 +220,29 @@ function Input({ onResult, onSample, history, setHistory }) {
 
         <div className="scan-go">
           <button type="button" className="btn btn-ink btn-lg" onClick={submit} disabled={busy || tooLong || preparing || empty} aria-describedby={empty ? 'scan-hint' : undefined}>{t('scan.go')}</button>
-          <p>
-            {jurisdiction === 'KZ' ? t('scan.law.kz') : t('scan.law.other')}{remember && ` ${t('scan.willSave')}`}{' '}
-            <button type="button" className="linkbtn" aria-expanded={settings} aria-controls="scan-settings" onClick={() => setSettings(!settings)}>{t('scan.settings')}</button>
-          </p>
+          <label className="scan-save"><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />{t('scan.remember')}</label>
         </div>
         {empty && <p className="scan-hint" id="scan-hint">{t('scan.hint')}</p>}
 
-        <div className="scan-settings" id="scan-settings" hidden={!settings}>
-          <fieldset>
-            <legend>{t('scan.opt.law')}</legend>
-            {[['KZ', 'kz'], ['OTHER', 'other']].map(([value, key]) => (
-              <label key={value}><input type="radio" name="law" checked={jurisdiction === value} onChange={() => setJurisdiction(value)} />{t(`scan.opt.${key}`)}</label>
-            ))}
-          </fieldset>
-          <label><input type="checkbox" checked={remember} onChange={e => setRemember(e.target.checked)} />{t('scan.remember')}</label>
-        </div>
-
-        {tab === 'text' && jurisdiction === 'KZ' && !tooLong && text.trim() && <RuleChecks text={text} showEmpty />}
+        {tab === 'text' && !tooLong && text.trim() && <RuleChecks text={text} showEmpty />}
       </div>
 
       <aside className="scan-side">
         <h2>{t('scan.samples')}</h2>
-        <ul>
-          {SAMPLE_ORDER.map(id => (
-            <li key={id}>
-              <button type="button" className="linkbtn" onClick={() => onSample(id)}>{t(`sample.${id}`)}</button>
-              <p>{whole(t(`sample.${id}.d`))}</p>
-            </li>
-          ))}
+        <p className="scan-side-lead">{t('scan.samples.p')}</p>
+        <ul className="samples">
+          {SAMPLES_SHOWN.map(([id, flag]) => {
+            const { flags } = sampleAnalysis(id, lang);
+            return (
+              <li key={id}>
+                <Link to={`/scan?sample=${id}`} className="sample">
+                  <span className="sample-head"><strong>{t(`sample.${id}`)}</strong><span>{t('scan.samples.n').replace('{n}', flags.length)} <i aria-hidden="true">→</i></span></span>
+                  <span className="sample-where">{whole(t(`sample.${id}.d`))}</span>
+                  <span className="sample-quote"><mark>{whole(flags[flag].quote)}</mark></span>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
         {history.length > 0 && <>
           <div className="side-row">
@@ -296,7 +291,7 @@ export default function Scan() {
     <main className="page scan-page">
       <div className="wrap">
         {analysis && <Results key={analysis.pending ? 'first' : 'full'} analysis={analysis} onBack={reset} still={state.refined} onFull={showFull} />}
-        {state.loading && <Analyzing files={state.loading.files} jurisdiction={state.loading.jurisdiction} onCancel={state.loading.cancel} />}
+        {state.loading && <Analyzing files={state.loading.files} onCancel={state.loading.cancel} />}
         {form && <div hidden={Boolean(state.loading || analysis)}>
         <header className="page-head">
           <h1 className="h1">{t('scan.h1')}</h1>
@@ -305,7 +300,6 @@ export default function Scan() {
         </header>
         <Input
           onResult={setState}
-          onSample={id => navigate(`/scan?sample=${id}`)}
           history={history}
           setHistory={setHistory}
         />

@@ -56,12 +56,11 @@ async function readReport(res, onEarly) {
   throw Object.assign(new Error(last?.error || 'network'), { code: last?.error || 'network' });
 }
 
-export async function analyzeContract({ text, lang, jurisdiction, signal, onEarly }) {
+export async function analyzeContract({ text, lang, signal, onEarly }) {
   if (STATIC) throw staticError();
   const fd = new FormData();
   fd.append('text', text);
   fd.append('lang', lang);
-  fd.append('jurisdiction', jurisdiction);
   let res;
   try {
     res = await fetch(`${API}/api/analyze`, { method: 'POST', headers: { ...await authHeaders(), Accept: 'application/x-ndjson, application/json' }, body: fd, signal });
@@ -74,11 +73,10 @@ export async function analyzeContract({ text, lang, jurisdiction, signal, onEarl
   return result;
 }
 
-export async function askContract({ question, lang, contractText, jurisdiction }) {
+export async function askContract({ question, lang, contractText }) {
   if (STATIC) throw staticError();
   const body = new FormData();
   body.append('question', redact(question));
-  if (jurisdiction) body.append('jurisdiction', jurisdiction);
   body.append('lang', lang);
   body.append('contractText', redact(contractText));
   let res;

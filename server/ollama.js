@@ -15,7 +15,7 @@ const fail = (status, code, message = code) => Object.assign(new Error(message),
 const REPLY = 5000; // tokens. Without a limit a small model that repeats itself can go on for an hour
 export function contextSize(chars) {
   const need = Math.ceil(chars / 2.6) + REPLY;
-  if (need > 32768) throw fail(413, 'text_too_long');
+  if (need > 49152) throw fail(413, 'text_too_long');
   return Math.ceil(need / 8192) * 8192;
 }
 

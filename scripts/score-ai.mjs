@@ -48,7 +48,7 @@ async function send(url, form) {
 async function check(contract) {
   if (consecutive >= 3) return;
   const body = new FormData();
-  body.append('text', contract.text); body.append('lang', 'ru'); body.append('jurisdiction', 'KZ');
+  body.append('text', contract.text); body.append('lang', 'ru');
   const res = await send(`${base}/api/analyze`, body);
   const report = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
   if (!res.ok || report.engine === 'search') {
