@@ -12,8 +12,9 @@ const timeoutMs = () => Number(process.env.OLLAMA_TIMEOUT_MS || 600000);
 const fail = (status, code, message = code) => Object.assign(new Error(message), { status, code });
 
 // Room for the prompt and the answer. Without it Ollama silently cuts the start of the prompt.
+const REPLY = 5000; // tokens. Without a limit a small model that repeats itself can go on for an hour
 export function contextSize(chars) {
-  const need = Math.ceil(chars / 2.6) + 5000;
+  const need = Math.ceil(chars / 2.6) + REPLY;
   if (need > 32768) throw fail(413, 'text_too_long');
   return Math.ceil(need / 8192) * 8192;
 }
@@ -40,7 +41,7 @@ export async function ollamaJson(systemInstruction, parts, schema) {
   try {
     res = await post({
       model: ollamaModel(), stream: false, think: false, format: schema, keep_alive: '30m',
-      options: { temperature: 0, num_ctx: contextSize(system.length + text.length + JSON.stringify(schema).length) },
+      options: { temperature: 0, num_predict: REPLY, num_ctx: contextSize(system.length + text.length + JSON.stringify(schema).length) },
       messages: [
         { role: 'system', content: system },
         { role: 'user', content: text },

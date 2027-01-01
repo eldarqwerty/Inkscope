@@ -114,6 +114,25 @@ Inkscope missed two clauses that move repairs to the tenant, a rent that the lan
 
 This is one run of the small offline model. It says nothing about ChatGPT or about the larger model on the website. The clauses and the key were written by the AI assistant that wrote most of the code, and no lawyer has reviewed them. The raw answers are in `answers-compare.json`; `--score evaluation/answers-compare.json --misses` counts them again.
 
+### Going through every clause first
+
+After that run the local model got one more instruction: before the report, list every clause and say what the user loses because of it. It is still one request. The website's larger model does not use it. A second set of six fictional contracts (`clauses-compare-2.json`) was written and saved before the change and was not used for tuning. Same computer, 1 January 2027, one run each:
+
+| Gemma 4 E4B | Plain request | Inkscope before | Inkscope now |
+| --- | --- | --- | --- |
+| Risky clauses found | 41 of 41 | 33 of 41 | 39 of 41 |
+| Fair clauses marked by mistake | 4 of 31 | 3 of 31 | 3 of 31 |
+| Expected article cited, clauses that have one | 2 of 30 | 14 of 30 | 15 of 30 |
+| Median time per contract | 2 minutes | 4.7 minutes | 7 minutes |
+
+The plain request still finds more risks. Inkscope names the right article more often, but only for half of the clauses, and in 8 cases it cited an article that the key does not expect.
+
+The tested version also added clauses that the model listed as harmful but did not explain. With E4B this brought no risk and one more fair clause (4 of 31). With 12B it brought three risks and nine fair clauses, so it was removed after the run. The "now" column counts the same answers without those additions.
+
+Gemma 4 12B finished four of the six contracts. On those four it found 25 of 28 risks, marked 0 of 20 fair clauses and cited 14 of 20 expected articles, in 14 to 16 minutes each. E4B on the same four: 26 of 28, 1 of 20 and 11 of 20. On the two loans 12B failed: once the computer ran out of memory (16 GB), and once the model wrote for 50 minutes without finishing. Replies are now limited to 5,000 tokens. E4B stays the default.
+
+The answers of both E4B arms are in `answers-compare-2.json`; add `--set=clauses-compare-2` to count them.
+
 ## Synthetic contracts
 
 Run `node scripts/make-contracts.mjs` for 10,000 fictional Russian-language contracts, 1,000 in each of ten categories: housing and commercial leases, sales of homes, cars and goods, employment, microloans, private loans, services and works. The output goes to `evaluation/contracts/`, which stays out of Git. The same seed always gives the same files.

@@ -225,10 +225,3 @@ export const SAY = {
   kk: 'Сәлеметсіз бе! Шартты оқып шықтым, осы тармақты нақтылағым келеді. Қол қойғанға дейін оны өзгертуге немесе алып тастауға бола ма?',
   en: 'Hello! I have read the contract and would like to discuss this clause. Could we change or remove it before signing?',
 };
-
-// For a clause that the model marked while reading but left out of the report.
-export const NOTED = {
-  ru: 'ИИ отметил этот пункт, когда читал договор, но подробно не разобрал. Перечитай его и уточни у другой стороны.',
-  kk: 'ЖИ шартты оқығанда бұл тармақты белгіледі, бірақ толық талдамады. Оны қайта оқып, екінші тараптан нақтыла.',
-  en: 'The AI marked this clause while reading but did not explain it. Read it again and ask the other side about it.',
-};

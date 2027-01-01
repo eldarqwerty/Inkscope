@@ -13,7 +13,7 @@ import express from 'express';
 import multer from 'multer';
 import { LAW_REFS } from '../shared/kzLaw.js';
 import { contractType, searchReport } from '../shared/lawSearch.js';
-import { addMarked, addMissedRisks, findRisks } from '../shared/riskRules.js';
+import { addMissedRisks, findRisks } from '../shared/riskRules.js';
 import { reviewFlags } from './law/fit.js';
 import { lawDetails, lawsForPrompt, retrieveLaws, searchLaws } from './law/search.js';
 import { alemEnabled, alemJson, alemModel } from './alem.js';
@@ -396,7 +396,6 @@ app.post('/api/analyze', countUsage, aiRateLimit, upload.none(), async (req, res
     // The request that writes the summary failed: the fixed code knows the kind of contract.
     if (!raw.summary) analysis.summary = reportWithoutAi(text, lang)?.summary || analysis.summary;
     analysis.flags = groundFlags(text, analysis.flags);
-    analysis.flags = addMarked(text, analysis.flags, raw.clauses, lang);
     if (jurisdiction === 'KZ') analysis.flags = addMissedRisks(text, reviewFlags(text, analysis.flags), lang);
     analysis.flags = withLaw(analysis.flags, lang);
     analysis.missing = withLaw(analysis.missing, lang);
