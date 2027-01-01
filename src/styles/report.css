@@ -210,4 +210,4 @@
   .ask-form button svg { display: none; }
 }
 @media (max-width: 420px) { .ledger { grid-template-columns: minmax(0, 1fr); } }
-.rep-time { margin-top: -18px; color: var(--muted); }
+.rep-time { margin-top: 4px; color: var(--muted); }

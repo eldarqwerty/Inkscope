@@ -308,8 +308,10 @@ export default function Results({ analysis: a, onBack, still, onFull }) {
       <header className={`rep-top${sums ? ' has-sums' : ''}`}>
         <div className="rep-title">
           <h1 className="verdict-h">{whole(a.summary.title) || t(`res.type.${a.summary.contractType || 'other'}`)}</h1>
-          <Verdict a={a} />
-          {a.seconds > 0 && a.engine !== 'search' && <p className="rep-time">{labels('', 'Время проверки', 'Time taken', 'Тексеру уақыты')}: {duration(a.seconds, lang)}</p>}
+          <div>
+            <Verdict a={a} />
+            {a.seconds > 0 && a.engine !== 'search' && <p className="rep-time">{labels('', 'Время проверки', 'Time taken', 'Тексеру уақыты')}: {duration(a.seconds, lang)}</p>}
+          </div>
         </div>
         {sums && <Receipt key={labelLang + a.sampleId} terms={terms} />}
         <div className="rep-about">
