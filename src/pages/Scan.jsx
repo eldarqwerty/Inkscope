@@ -101,6 +101,7 @@ function Input({ onResult, history, setHistory }) {
     const cancel = () => { ctrl.abort(); setBusy(false); onResult({}); };
     onResult({ loading: { files: tab === 'file' ? good : [], cancel } });
     const withText = data => ({ ...data, sourceText: useText, fromPhoto });
+    const started = Date.now();
     let first = null;
     const onEarly = data => {
       first = withText(data);
@@ -119,7 +120,7 @@ function Input({ onResult, history, setHistory }) {
         await new Promise(r => setTimeout(r, 2500));
         return ask();
       });
-      const analysis = withText(data);
+      const analysis = { ...withText(data), seconds: Math.max(1, Math.round((Date.now() - started) / 1000)) };
       const label = tab === 'file' ? good[0].label + (good.length > 1 ? ` +${good.length - 1}` : '') : (analysis.summary.title || 'Text');
       if (remember) setHistory(saveToHistory(analysis, label));
       // Someone who is already reading the first findings switches to the full report themselves.

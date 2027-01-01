@@ -10,7 +10,7 @@ import { flushSync } from 'react-dom';
 import { useI18n } from '../i18n.jsx';
 import LawChip from '../components/LawChip.jsx';
 import { askContract, STATIC } from '../lib/api.js';
-import { tidy, whole } from '../lib/text.js';
+import { duration, tidy, whole } from '../lib/text.js';
 import { downloadIcs } from '../lib/ics.js';
 import { downloadRiskCard } from '../lib/riskCard.js';
 import { gsap, reducedMotion, scrollToTarget } from '../lib/motion.js';
@@ -309,6 +309,7 @@ export default function Results({ analysis: a, onBack, still, onFull }) {
         <div className="rep-title">
           <h1 className="verdict-h">{whole(a.summary.title) || t(`res.type.${a.summary.contractType || 'other'}`)}</h1>
           <Verdict a={a} />
+          {a.seconds > 0 && a.engine !== 'search' && <p className="rep-time">{labels('', 'Время проверки', 'Time taken', 'Тексеру уақыты')}: {duration(a.seconds, lang)}</p>}
         </div>
         {sums && <Receipt key={labelLang + a.sampleId} terms={terms} />}
         <div className="rep-about">
